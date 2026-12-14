@@ -16,15 +16,14 @@ A sharp photo of the wrong side of a box can still pass. The model does not chec
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python scripts/make_samples.py
 python app.py
 ```
 
-The app opens locally in Gradio. Use **Replay** to hear the sentence again. Until a trained checkpoint exists, the app uses brightness fractions and the variance of the Laplacian. After training, it loads `checkpoints/secondsight.pt`.
+The app opens locally in Gradio. **Take a photo** captures a frame from the Mac camera through ffmpeg. That path does not depend on the browser being allowed to use the camera. The camera icon in the photo box is the browser’s own camera, for a classmate whose browser can request permission. Use **Replay** to hear the sentence again. Until a trained checkpoint exists, the app uses brightness fractions and the variance of the Laplacian. After training, it loads `checkpoints/secondsight.pt`.
 
 Photos are passed through the page as PNG so the startup check does not soften a sharp picture into a blur decision. Local traffic is kept off an HTTP proxy, which otherwise makes Gradio exit as soon as it prints the address.
 
-The sample photos in `samples/` are synthetic drawings, not VizWiz images.
+`samples/` holds synthetic drawings used by the unit tests. They are not VizWiz images and they are not the demo.
 
 ## Train and evaluate
 

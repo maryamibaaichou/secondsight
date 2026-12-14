@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 import gradio as gr
@@ -15,13 +18,14 @@ from secondsight.prompts import GENERIC_PROMPT, choose_prompt
 ROOT = Path(__file__).resolve().parent
 CHECKPOINT = ROOT / "checkpoints" / "secondsight.pt"
 BASELINE_PATH = ROOT / "results" / "baseline_thresholds.json"
-SAMPLES = {
-    "Dark label": "dark.jpg",
-    "Bright label": "bright.jpg",
-    "Blurry label": "blurry.jpg",
-    "Sharp label": "sharp.jpg",
-    "Wrong side": "wrong_side.jpg",
-}
+def _ffmpeg() -> str:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    fallback = Path("/opt/homebrew/bin/ffmpeg")
+    if fallback.exists():
+        return str(fallback)
+    raise FileNotFoundError("ffmpeg is not installed")
 
 SPEAK_JS = """
 (text, enabled) => {
@@ -71,11 +75,42 @@ def analyze(image, condition):
     return spoken, shown, source, spoken
 
 
-def load_sample(name: str):
-    path = ROOT / "samples" / SAMPLES[name]
-    if not path.exists():
-        return None
-    return np.asarray(Image.open(path).convert("RGB"))
+def capture_from_mac():
+    """One settled frame from the built-in camera. The file is deleted once it is in memory."""
+    try:
+        ffmpeg = _ffmpeg()
+    except FileNotFoundError:
+        return gr.skip(), "ffmpeg is not installed, so this Mac cannot capture a photo."
+    with tempfile.TemporaryDirectory(prefix="secondsight-") as folder:
+        pattern = str(Path(folder) / "frame_%02d.jpg")
+        command = [
+            ffmpeg,
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "avfoundation",
+            "-framerate",
+            "30",
+            "-pixel_format",
+            "uyvy422",
+            "-i",
+            "0",
+            "-frames:v",
+            "12",
+            pattern,
+        ]
+        try:
+            completed = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        except subprocess.TimeoutExpired:
+            return gr.skip(), "The camera did not answer in time. Allow camera access, then try again."
+        frames = sorted(Path(folder).glob("frame_*.jpg"))
+        if completed.returncode != 0 or not frames:
+            detail = (completed.stderr or "The camera did not return a photo.").strip().splitlines()
+            return gr.skip(), detail[-1][:300] if detail else "The camera did not return a photo."
+        image = np.asarray(Image.open(frames[-1]).convert("RGB"))
+    return image, "Captured from the Mac camera. The photo stays in this session."
 
 
 def keep_photo(image):
@@ -89,18 +124,20 @@ def build() -> gr.Blocks:
         gr.Markdown(
             """# SecondSight
             One spoken suggestion while the object is still in reach.
-            The picture stays in this session. A sharp photo of the wrong side can still pass,
-            because the detector does not know what you meant to photograph.
-            The sample pictures are drawings of a fictional label, not VizWiz photos.
+            **Take a photo** uses this Mac’s camera. The picture stays in this session.
+            A sharp photo of the wrong side can still pass, because the detector does not
+            know what you meant to photograph.
             Turn speech off if a screen reader is already reading the text box.
             """
         )
+        take = gr.Button("Take a photo", variant="primary")
         with gr.Row():
             image = gr.Image(
                 type="numpy",
                 label="Photo",
-                sources=["upload", "webcam", "clipboard"],
+                sources=["webcam", "upload", "clipboard"],
                 format="png",
+                webcam_options=gr.WebcamOptions(mirror=False),
             )
             with gr.Column():
                 condition = gr.Radio(
@@ -117,24 +154,19 @@ def build() -> gr.Blocks:
                     replay = gr.Button("Replay")
                     keep = gr.Button("Keep photo")
                     retake = gr.Button("Retake")
-        with gr.Row():
-            sample_buttons = []
-            for name in SAMPLES:
-                sample_buttons.append((name, gr.Button(name)))
-        check = gr.Button("Check this photo", variant="primary")
+        check = gr.Button("Check this photo")
         outputs = [prompt, scores, source, prompt]
 
         def announce(event):
             return event.then(fn=None, inputs=[prompt, speak], js=SPEAK_JS)
 
+        take.click(capture_from_mac, outputs=[image, status])
         announce(check.click(analyze, inputs=[image, condition], outputs=outputs))
         announce(image.change(analyze, inputs=[image, condition], outputs=outputs))
         announce(condition.change(analyze, inputs=[image, condition], outputs=outputs))
         replay.click(fn=None, inputs=[prompt, speak], js=SPEAK_JS)
         keep.click(keep_photo, inputs=image, outputs=status)
         retake.click(lambda: None, outputs=image)
-        for name, button in sample_buttons:
-            button.click(lambda choice=name: load_sample(choice), outputs=image)
         gr.Markdown(
             f"The generic condition says only: “{GENERIC_PROMPT}” "
             "Scores stay on screen either way."
