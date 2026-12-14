@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# VizWiz photographs and archives stay local. Do not redistribute them.
+data/zips/
+data/images/
+data/cache/
+
+results/errors/
+results/cache/
+report/figures/
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.nav
+report/*.snm
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz

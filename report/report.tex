@@ -1,0 +1,199 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\title{SecondSight:\\Spoken camera guidance for dark, bright, and blurry photographs}
+\author{Maryam Ibaaichou}
+\date{14 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+SecondSight checks a photograph while the object is still in reach and speaks one short suggestion. The research question is whether a specific instruction produces more usable first retakes than ``Please try taking the photo again'' when both conditions use the same detector. This report describes a three-label adaptation of MobileNetV3-Small, a brightness and sharpness baseline, the spoken decision rule, and a classroom pilot that has not been run. No participant outcomes are reported. Detection numbers appear only after the held-out photographs have been scored.
+\end{abstract}
+
+\section{The moment the product should help}
+A student wants a friend to read a label. She photographs the box and sends it. The reply comes after she has put the box away: the picture is too dark. SecondSight is meant for the earlier moment. It looks at the picture, speaks one next action, and leaves the decision to keep or retake with the photographer.
+
+The first version scores three problems that map to a physical action: too little light, too much light, and blur. A sharp photograph of the wrong side of the box can still pass. The assistant has no representation of the photographer's goal, and it does not decide whether text is readable. That limit is part of the product, because a directional command such as ``move left'' would require a target the model does not have.
+
+\section{Related work}
+Blind and low-vision photographers already use cameras for the same reasons as anyone else, and also to recover information they cannot see directly. Brady, Morris, Zhong, White, and Bigham studied 40{,}748 questions asked by 5{,}329 blind VizWiz users over a year and showed that these photographs are tied to everyday tasks, including reading text on objects~\cite{brady2013}. Bigham and colleagues had built VizWiz so a photographer could send a picture and a spoken question to a remote person~\cite{bigham2010}. The useful reply can arrive after the object is no longer in hand. Chiu, Zhao, and Gurari later showed that many of these pictures contain specific quality flaws, and that those flaws change what a caption or an answer can say~\cite{chiu2020}.
+
+Jayant, Ji, White, and Bigham built EasySnap to give audio feedback about framing, exposure, and blur while the picture is being taken~\cite{jayant2011}. Sighted raters preferred the EasySnap photograph in 58 percent of pairwise judgments. That study changed the camera and the feedback together. It does not isolate the wording of the instruction from the detector. V\'azquez and Steinfeld compared spoken aiming guidance, a tone, and silence while people photographed transit barriers~\cite{vazquez2014}. They found a positive trend toward spoken directions. Their system also estimated blur with the no-reference metric of Cr\'et\'e, Dolmi\`ere, Ladret, and Nicolas~\cite{crete2007}. SecondSight asks a narrower question. The detector stays fixed, and only the sentence changes. The sentence is about light or camera steadiness. It does not tell the photographer which way to aim.
+
+The photographs and the flaw votes come from VizWiz-QualityIssues~\cite{chiu2020,vizwiz}. Gurari and colleagues had released the visual questions behind that collection~\cite{gurari2018}. The same community later documented how often these images contain private information~\cite{gurari2019}. For that reason the assistant keeps pictures in memory, and public demonstrations use a fictional label.
+
+MobileNetV3-Small is the starting network because Howard and colleagues designed it for mobile inference, combining the inverted residual blocks of MobileNetV2 with squeeze-and-excitation channel weights~\cite{howard2019,sandler2018,hu2018}. The adaptation in this project replaces the thousand-way classifier with three independent scores. The baseline it is compared with uses the variance of a Laplacian, a focus measure used by Pech-Pacheco, Crist\'obal, Chamorro-Mart\'inez, and Fern\'andez-Valdivia~\cite{pech2000}. The Laplacian is computed on a larger preview than the network canvas, because shrinking a photograph to \(224\times224\) can hide the blur the label is describing.
+
+\section{What the photographer hears}
+Each score is compared with its own threshold. Exposure is spoken before blur. That order is a design choice: a dark, blurry picture may become easier to judge after the light changes, and the model is not claiming to know the cause of the blur. The sentences are fixed.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{4.35in}@{}}
+\toprule
+Condition & Spoken sentence \\
+\midrule
+Too dark & The picture looks dark. Try adding light. \\
+Too bright & The picture looks too bright. Try moving away from direct light. \\
+Blur & The picture looks blurry. Pause and hold the camera steady. \\
+Dark and blurry & Try adding light first, then take another photo. \\
+No supported issue & I didn't detect blur or an exposure problem. You can keep the photo or try again. \\
+Uncertain & I'm unsure about this photo. You can keep it or retake it. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The proposal specifies the dark-and-blurry sentence and does not specify a bright-and-blurry sentence. This implementation uses the parallel line ``Try moving away from direct light first, then take another photo.'' Crowd workers sometimes mark both darkness and brightness on one photograph, which can happen when one region is in shadow and another is washed out. If both exposure scores pass, the assistant keeps the higher score. A score that falls within \(0.10\) below its threshold, when nothing else has fired, uses the uncertain sentence.
+
+An illustrative pass through the rule, using the proposal's example scores rather than a trained model, is darkness \(0.83\), brightness \(0.04\), and blur \(0.71\), with each threshold at \(0.60\). Darkness and blur both qualify, so the assistant asks for light first. A later photograph is scored from scratch.
+
+The other condition in the planned comparison uses the same scores and says only ``Please try taking the photo again.''
+
+\section{Photographs and labels}
+VizWiz-QualityIssues contains 23{,}431 training images, 7{,}750 validation images, and 8{,}000 test images~\cite{vizwiz}. Five crowd workers could mark blur (BLR), brightness (BRT), darkness (DRK), framing, obstruction, rotation, another flaw, or none. Chiu, Zhao, and Gurari count a flaw when at least two workers mark it. This project uses that rule for DRK, BRT, and BLR. The other flaws stay in the files. A photograph with none of the three labels is a negative example for those three outputs. It is not treated as proof that the picture is usable.
+
+The public test JSON released with the annotations contains filenames and does not contain flaw votes. The proposal says to keep a fixed holdout from the labeled training images in that case, chosen before any threshold or checkpoint. The holdout is every official training filename whose SHA-1 digest, read as the first eight hexadecimal digits, satisfies
+\[
+\operatorname{int}(\mathrm{SHA1}(\text{filename})[:8], 16) \bmod 100 < 15.
+\]
+That is 3{,}660 photographs (15.6 percent). The other 19{,}771 training photographs are the fit set. Official validation selects the checkpoint and the three decision thresholds. Validation scores are therefore optimistic. The holdout is unused for training, threshold search, and checkpoint selection. Filenames are unique, so a file cannot land in both the fit set and the holdout.
+
+\begin{table}[t]
+\centering
+\caption{Positive labels under the two-vote rule. A photograph can contribute to more than one column.}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Split & Images & Dark & Bright & Blur \\
+\midrule
+Fit & 19{,}771 & 1{,}157 (5.9\%) & 1{,}057 (5.3\%) & 8{,}086 (40.9\%) \\
+Holdout & 3{,}660 & 210 (5.7\%) & 191 (5.2\%) & 1{,}466 (40.1\%) \\
+Validation & 7{,}750 & 476 (6.1\%) & 476 (6.1\%) & 3{,}279 (42.3\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Darkness and blur co-occur in 582 fit images, brightness and blur in 676, and darkness and brightness in 103. The last overlap is one reason the three outputs are independent. A softmax would force those two exposure scores to compete for a single unit of probability.
+
+\section{From a photograph to three scores}
+The camera orientation stored in EXIF is applied first. For the network, the RGB image is scaled so that it fits inside a \(224\times224\) square, pasted onto a black canvas, and normalized with the ImageNet mean \((0.485, 0.456, 0.406)\) and standard deviation \((0.229, 0.224, 0.225)\). The whole frame stays visible, including the corners, which matters for a dataset in which framing is a common flaw even though framing is not one of the three outputs.
+
+MobileNetV3-Small keeps its ImageNet-pretrained features. The last linear layer, which originally produced 1{,}000 logits, becomes a layer with three logits. A sigmoid turns each logit into a score. Training uses \texttt{BCEWithLogitsLoss}. Because dark and bright photographs are uncommon, each label has a positive weight
+\[
+w_c = \operatorname{clip}\!\left(\frac{N-P_c}{P_c},\, 1,\, 10\right),
+\]
+where \(P_c\) is the number of fit photographs with label \(c\) and \(N\) is the size of the fit set. The cap at 10 keeps a rare label from dominating every update.
+
+The first stage freezes the feature extractor and trains the classifier for three epochs with AdamW, learning rate \(0.001\), and weight decay \(10^{-4}\). The second stage unfreezes the last four modules of the feature extractor and trains for up to seven epochs at learning rate \(0.0001\). The checkpoint from each stage with the highest validation macro F1, using a temporary threshold of \(0.5\), is kept. The file \texttt{secondsight.pt} is whichever of those two checkpoints has the higher validation macro F1. After training, each label receives its own threshold by a search from \(0.05\) to \(0.95\) on validation F1. Those thresholds are stored in the same checkpoint as the weights, the label order \((\text{dark}, \text{bright}, \text{blur})\), and the normalization constants.
+
+The only geometric augmentation is a horizontal flip during fitting. A flip leaves darkness, brightness, and blur unchanged. Blur, brightness, and rotation are not augmented, because those edits would change the label the workers assigned.
+
+The baseline does not use the \(224\times224\) canvas. It measures a preview whose longer side is at most 640 pixels. Luminance is \(Y = 0.299R + 0.587G + 0.114B\). The dark feature is the fraction of pixels with \(Y < 40/255\). The bright feature is the fraction with \(Y > 220/255\). Blur is the variance of a four-neighbor Laplacian. The three pixel cutoffs stay fixed. The fraction and variance cutoffs are chosen on validation to maximize each label's F1. A low Laplacian variance means blur, so that cutoff is a maximum rather than a minimum.
+
+\section{How detection is scored}
+Precision, recall, and F1 are computed separately for dark, bright, and blur on the frozen holdout. Macro F1 is the unweighted mean of the three F1 scores. Accuracy alone would be a weak summary: a model that never predicts darkness would still be right on about 94 percent of holdout photographs.
+
+Latency is the time to score one holdout photograph after a short warm-up, reported as the median and the 95th percentile on the demonstration machine. The evaluation also records one false alarm, the holdout photograph with the highest score on a label the workers did not assign, and one miss, a photograph whose score stays below the threshold on a label the workers did assign.
+
+\IfFileExists{../results/results_auto.tex}{%
+\input{../results/results_auto.tex}
+The validation split chose the checkpoint and the thresholds, so a validation F1 would overstate the result. The table above is the holdout. If the brightness rules match or beat the network on darkness or brightness, that is evidence about when the network earns its cost: the interesting case is blur, where a single pixel fraction is a weak description, and any gain has to be weighed against the measured latency.
+}{%
+The evaluation script writes the holdout table after the photographs have been scored. This copy of the report was compiled before that file existed. No detection score, latency, or error rate is stated here, because those numbers have not been measured yet.
+}
+
+\section{A pilot that has not been run}
+A stronger detector does not by itself answer the research question. The planned classroom pilot holds the detector fixed and changes only the sentence.
+
+Six boxes would carry different fictional four-character labels, with print size, distance, and lighting matched across conditions. The attempts would include dim, overly bright, and motion-blurred pictures. Each of 8 to 12 consenting volunteers would do three tasks in each condition, alternating which condition comes first, with the labels rotated so each label appears under both wordings. The generic condition hears ``Please try taking the photo again.'' The specific condition hears the one sentence selected by the rule above. Eligible attempts are first photographs that trigger an alert and whose label cannot be read. One retake is allowed. An independent person, who does not know the condition, transcribes the label on the retake. First-retake success is the number of correct transcriptions divided by the number of eligible attempts.
+
+This pilot has not been conducted. No volunteer was recruited, and no retake was scored. The protocol also cannot establish that the assistant works for blind photographers. That claim would need feedback from blind and low-vision photographers, accessible consent, and any approval the university requires. A participant who cannot add light is a constraint of the room, and the protocol records that constraint separately from a detector error.
+
+\section{The local assistant}
+The repository is a local Gradio application. A classmate can open it without training: the sample pictures are drawings of a fictional tea label, including a dark copy, a bright copy, a blurred copy, a sharp copy, and a sharp picture of the other side of the box. Until a checkpoint exists, the spoken line comes from the brightness and Laplacian rules. After evaluation, the application loads \texttt{checkpoints/secondsight.pt}, so the scores on screen are the scores the report used.
+
+The controls are Check, Replay, Keep photo, and Retake. The suggestion is always written in a text box. Speech uses the browser's speech synthesis and can be turned off, so a screen reader is not forced to hear the same sentence twice. Keep photo leaves the picture in the session and does not write it to disk. The wording control switches between the specific sentence and ``Please try taking the photo again'' without changing the detector.
+
+VizWiz photographs are downloaded by a script from the official site and are not part of the git history. The checkpoint, once training has finished, is the piece a classmate needs in order to skip training.
+
+\section{Limits}
+The three labels leave out framing, obstruction, and rotation, which are common in this collection. A picture can be a poor photograph of the intended object and still receive the ``keep or try again'' sentence. Darkness of an object can look like a dark exposure. The \(224\times224\) canvas can hide fine blur; the baseline's larger preview is there so that the comparison does not give the network an unfair blur definition, and a higher network resolution remains a later measurement of accuracy against latency. Validation is used twice, for the checkpoint and for the thresholds, which is why the reported number is the holdout. The participant comparison that would answer the research question has not been run.
+
+\section{Conclusion}
+SecondSight adapts MobileNetV3-Small to three quality problems from VizWiz and connects those scores to one spoken action, with exposure placed before blur. The contribution that this repository actually contains is that adaptation, the baseline, the decision rule, and an assistant a classmate can run. The contribution that would say whether the specific sentence improves the next photograph requires the pilot above. Until that pilot exists, the honest answer to the research question is that the detector and the wording have been separated, and the effect of the wording has not been measured.
+
+\begin{thebibliography}{99}
+\bibitem{bigham2010}
+Jeffrey~P. Bigham, Chandrika Jayant, Hanjie Ji, Greg Little, Andrew Miller, Robert~C. Miller, Robin Miller, Aubrey Tatarowicz, Brandyn White, Samuel White, and Tom Yeh.
+Viz{W}iz: Nearly real-time answers to visual questions.
+In \emph{Proceedings of UIST}, 2010.
+
+\bibitem{brady2013}
+Erin Brady, Meredith~Ringel Morris, Yu Zhong, Samuel White, and Jeffrey~P. Bigham.
+Visual challenges in the everyday lives of blind people.
+In \emph{Proceedings of CHI}, pages 2117--2126, 2013.
+
+\bibitem{chiu2020}
+Tai-Yin Chiu, Yinan Zhao, and Danna Gurari.
+Assessing image quality issues for real-world problems.
+In \emph{Proceedings of CVPR}, pages 3646--3656, 2020.
+
+\bibitem{crete2007}
+Frederique Crete, Thierry Dolmiere, Patricia Ladret, and Marina Nicolas.
+The blur effect: Perception and estimation with a new no-reference perceptual blur metric.
+In \emph{Proceedings of SPIE}, volume 6492, 2007.
+
+\bibitem{gurari2018}
+Danna Gurari, Qing Li, Abigale~J. Stangl, Anhong Guo, Chi Lin, Kristen Grauman, Jiebo Luo, and Jeffrey~P. Bigham.
+Viz{W}iz grand challenge: Answering visual questions from blind people.
+In \emph{Proceedings of CVPR}, pages 3608--3617, 2018.
+
+\bibitem{gurari2019}
+Danna Gurari, Qing Li, Chi Lin, Yinan Zhao, Anhong Guo, Abigale Stangl, and Jeffrey~P. Bigham.
+Viz{W}iz-Priv: A dataset for recognizing the presence and purpose of private visual information in images taken by blind people.
+In \emph{Proceedings of CVPR}, pages 939--948, 2019.
+
+\bibitem{howard2019}
+Andrew Howard, Mark Sandler, Grace Chu, Liang-Chieh Chen, Bo Chen, Mingxing Tan, Weijun Wang, Yukun Zhu, Ruoming Pang, Vijay Vasudevan, Quoc~V. Le, and Hartwig Adam.
+Searching for {MobileNetV3}.
+In \emph{Proceedings of ICCV}, 2019.
+
+\bibitem{hu2018}
+Jie Hu, Li Shen, and Gang Sun.
+Squeeze-and-excitation networks.
+In \emph{Proceedings of CVPR}, 2018.
+
+\bibitem{jayant2011}
+Chandrika Jayant, Hanjie Ji, Samuel White, and Jeffrey~P. Bigham.
+Supporting blind photography.
+In \emph{Proceedings of ASSETS}, 2011.
+
+\bibitem{pech2000}
+Jos\'e Luis Pech-Pacheco, Gabriel Crist\'obal, Jes\'us Chamorro-Mart\'inez, and Joaqu\'in Fern\'andez-Valdivia.
+Diatom autofocusing in brightfield microscopy: A comparative study.
+In \emph{Proceedings of ICPR}, 2000.
+
+\bibitem{sandler2018}
+Mark Sandler, Andrew Howard, Menglong Zhu, Andrey Zhmoginov, and Liang-Chieh Chen.
+{MobileNetV2}: Inverted residuals and linear bottlenecks.
+In \emph{Proceedings of CVPR}, 2018.
+
+\bibitem{vazquez2014}
+Marynel V\'azquez and Aaron Steinfeld.
+An assisted photography framework to help visually impaired users properly aim a camera.
+\emph{ACM Transactions on Computer-Human Interaction}, 21(5), Article 25, 2014.
+
+\bibitem{vizwiz}
+Danna Gurari and colleagues.
+Viz{W}iz: Image quality assessment dataset.
+\url{https://vizwiz.org/tasks-and-datasets/image-quality-issues/}.
+\end{thebibliography}
+
+\end{document}
