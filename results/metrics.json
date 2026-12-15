@@ -1,0 +1,104 @@
+{
+  "split": "frozen 15 percent of the official VizWiz training images",
+  "holdout_images_scored": 3660,
+  "methods": {
+    "Brightness and sharpness rules": {
+      "per_label": {
+        "dark": {
+          "precision": 0.6752136752136753,
+          "recall": 0.3761904761904762,
+          "f1": 0.4831804281345566,
+          "support": 210
+        },
+        "bright": {
+          "precision": 0.20677966101694914,
+          "recall": 0.3193717277486911,
+          "f1": 0.25102880658436216,
+          "support": 191
+        },
+        "blur": {
+          "precision": 0.5461220743460303,
+          "recall": 0.8117326057298773,
+          "f1": 0.6529492455418381,
+          "support": 1466
+        }
+      },
+      "macro_f1": 0.46238616008691896
+    },
+    "MobileNetV3-Small, frozen features": {
+      "per_label": {
+        "dark": {
+          "precision": 0.6440677966101694,
+          "recall": 0.5428571428571428,
+          "f1": 0.5891472868217055,
+          "support": 210
+        },
+        "bright": {
+          "precision": 0.4186046511627907,
+          "recall": 0.4712041884816754,
+          "f1": 0.4433497536945813,
+          "support": 191
+        },
+        "blur": {
+          "precision": 0.6672619047619047,
+          "recall": 0.7646657571623465,
+          "f1": 0.7126509853782581,
+          "support": 1466
+        }
+      },
+      "macro_f1": 0.581716008631515
+    },
+    "MobileNetV3-Small, last blocks fine-tuned": {
+      "per_label": {
+        "dark": {
+          "precision": 0.6722222222222223,
+          "recall": 0.5761904761904761,
+          "f1": 0.6205128205128205,
+          "support": 210
+        },
+        "bright": {
+          "precision": 0.4732142857142857,
+          "recall": 0.5549738219895288,
+          "f1": 0.5108433734939759,
+          "support": 191
+        },
+        "blur": {
+          "precision": 0.7036813518406759,
+          "recall": 0.7953615279672579,
+          "f1": 0.7467178994556516,
+          "support": 1466
+        }
+      },
+      "macro_f1": 0.626024697820816
+    }
+  },
+  "neural_thresholds": {
+    "dark": 0.9,
+    "bright": 0.65,
+    "blur": 0.37499999999999994
+  },
+  "baseline_thresholds": {
+    "dark_fraction": 0.656939890384674,
+    "bright_fraction": 0.19810682713985442,
+    "laplacian_variance": 0.002805537059903146
+  },
+  "errors": {
+    "false_alarm": {
+      "image": "VizWiz_train_00013965.jpg",
+      "label": "dark",
+      "score": 0.9999918937683105,
+      "kind": "false_alarm"
+    },
+    "missed_issue": {
+      "image": "VizWiz_train_00008768.jpg",
+      "label": "bright",
+      "score": 6.285700510488823e-05,
+      "kind": "missed_issue"
+    }
+  },
+  "latency": {
+    "samples": 200,
+    "median_ms": 3.762000000278931,
+    "p95_ms": 4.264787500324019
+  }
+}

@@ -118,7 +118,7 @@ def tex_table(results: dict) -> str:
     if latency:
         lines.append(
             r"\paragraph{Latency.}"
-            f" After warm-up, one holdout photo at a time took a median of "
+            f" After warm-up, the network forward pass on a photo that was already a tensor on the device took a median of "
             f"{latency['median_ms']:.1f} ms and a 95th percentile of {latency['p95_ms']:.1f} ms "
             f"on {latency.get('samples', 0)} photos."
         )

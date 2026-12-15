@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\caption{Frozen training holdout. Validation chose each checkpoint and its thresholds.}
+\begin{tabular}{lcccc}
+\hline
+Method & Dark F1 & Bright F1 & Blur F1 & Macro F1 \\
+\hline
+Brightness and sharpness rules & 0.483 & 0.251 & 0.653 & 0.462 \\
+MobileNetV3-Small, frozen features & 0.589 & 0.443 & 0.713 & 0.582 \\
+MobileNetV3-Small, last blocks fine-tuned & 0.621 & 0.511 & 0.747 & 0.626 \\
+\hline
+\end{tabular}
+\end{table}
+\paragraph{Latency.} After warm-up, the network forward pass on a photo that was already a tensor on the device took a median of 3.8 ms and a 95th percentile of 4.3 ms on 200 photos.
+\paragraph{Two mistakes.}
+ The strongest false alarm is VizWiz\_train\_00013965.jpg, scored 1.00 for dark with no such vote.
+ A missed issue is VizWiz\_train\_00008768.jpg, scored 0.00 for bright when the votes mark that flaw.
