@@ -123,7 +123,9 @@ A label speaks when its score reaches its threshold.\\
 If dark and blur both speak, the sentence asks for light first.\\
 If bright and blur both speak, the sentence asks to leave direct light first.\\
 If dark and bright both speak, the higher score is kept.\\
-If nothing speaks, and one score sits within 0.10 below its threshold, the sentence says the model is unsure.
+If nothing speaks, and one score sits within 0.10 below its threshold, the sentence says the model is unsure.\\
+A dark or bright score of at least 0.50 under a higher cutoff is unsure as well.\\
+A dark score of 0.35 stays the clear sentence: at that cutoff, validation precision is 0.29.
 \note{0:14. This is the formal rule, the way Rafi put the open-set rule on one slide. Walk it top to bottom. Exposure before blur is a design choice, not a claim that the network knows the cause of the blur. The bright-and-blur sentence is the parallel of the dark-and-blur sentence in the proposal. The proposal did not write that line. Say so. The 0.10 band and the higher-score tie are also documented design choices.}
 \end{frame}
 
@@ -261,8 +263,9 @@ w_c = \operatorname{clip}\!\left(\frac{N-P_c}{P_c},\, 1,\, 10\right).
 \item Stage 1. Features frozen. The new head trains for 3 epochs. AdamW, learning rate 0.001, weight decay \(10^{-4}\). Batch 32.
 \item Stage 2. The last four feature modules unfreeze, for up to 7 epochs, learning rate 0.0001.
 \item Each stage keeps the epoch with the best validation macro F1 at threshold 0.5.
-\item The saved network is the fine-tuned one. Its validation macro F1 at 0.5 was 0.580.
-\item After that, each label gets its own threshold by a search on validation.
+\item The saved network is the fine-tuned one. Its validation macro F1 at 0.5 was 0.580, at epoch 6.
+\item Training loss kept falling after that, and validation loss rose from 0.604 to 0.769 at the kept epoch. Epoch 7 was worse on F1 and was not saved.
+\item After that, each label gets its own threshold by a search on validation F1. A lower dark cutoff would catch more misses and would also make most ``add light'' lines wrong.
 \end{itemize}
 The only geometric augmentation on the fit split is a horizontal flip.
 \note{20:00. 0.580 is 0.5795 rounded, and it is not the holdout result. Say that twice if you must. Horizontal flip is allowed because a dark photograph is still dark in a mirror. Blur, brightness, and rotation were not augmented, because those edits would change the workers' label. Batch 32 ran. We did not have to drop to 16.}
@@ -300,7 +303,7 @@ Blur & 0.375 & Laplacian variance 0.00281 \\
 \end{tabular}
 \vspace{0.5em}
 A low Laplacian variance is the blur side, so that cutoff is a ceiling, not a floor.
-\note{25:00. Read the three neural thresholds slowly. Blur speaks at 0.375, which is deliberately low: blur is common, and the search was free to pick a low bar. Dark speaks only at 0.900. That is why a score of 0.35 on a live photo stays quiet. The app shows the score, the threshold, and the word ``speaks'' or ``quiet.''}
+\note{25:00. Read the three neural thresholds slowly. Blur speaks at 0.375. Dark speaks only at 0.900, because dark scores run high on photographs the workers did not mark. A score of 0.35 stays the clear sentence. A dark or bright score of at least 0.50 that misses its cutoff is the unsure sentence. The app shows the score, the threshold, and the word ``speaks'' or ``quiet.''}
 \end{frame}
 
 \begin{frame}{Integrity}
@@ -376,7 +379,7 @@ The plausible reason on exposure is spatial context: a black object and an under
 After warm-up, on 200 holdout photographs that were already tensors on the device:
 \begin{itemize}
 \item median 3.8 ms
-\item 95th percentile 4.3 ms
+\item 95th percentile 4.2 ms
 \end{itemize}
 This is not the time to open a file, correct orientation, letterbox, or speak. The app does those as well. The number above is the network step the table is about.
 \note{34:00. Be boring on purpose. If someone asks whether the assistant feels instant, say the speech and the camera capture dominate what a person waits for. The 3.8 ms does not include ffmpeg. Do not quote a phone latency. We did not measure one.}

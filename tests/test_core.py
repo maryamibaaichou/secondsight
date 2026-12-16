@@ -47,6 +47,20 @@ class PromptTests(unittest.TestCase):
         )
         self.assertEqual(prompt_id, "uncertain")
 
+    def test_high_dark_score_under_a_high_cutoff_is_uncertain(self):
+        prompt_id, _text = choose_prompt(
+            {"dark": 0.55, "bright": 0.04, "blur": 0.10},
+            {"dark": 0.90, "bright": 0.65, "blur": 0.375},
+        )
+        self.assertEqual(prompt_id, "uncertain")
+
+    def test_moderate_dark_score_stays_clear(self):
+        prompt_id, _text = choose_prompt(
+            {"dark": 0.35, "bright": 0.00, "blur": 0.20},
+            {"dark": 0.90, "bright": 0.65, "blur": 0.375},
+        )
+        self.assertEqual(prompt_id, "none")
+
 
 class LabelTests(unittest.TestCase):
     def test_two_votes_is_the_paper_rule(self):

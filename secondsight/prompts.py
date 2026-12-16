@@ -21,6 +21,21 @@ PROMPTS = {
 GENERIC_PROMPT = "Please try taking the photo again."
 
 
+def _in_doubt(score: float, threshold: float, margin: float) -> bool:
+    """A score under the cutoff that should not be called a clear photo.
+
+    The band of 0.10 is the near miss. Darkness and brightness cutoffs sit
+    above one half, because those scores run high on photographs the workers
+    did not mark. A score of at least 0.50 on such a label is the unsure
+    sentence, not the clear-photo sentence.
+    """
+    if score >= threshold:
+        return False
+    if score >= threshold - margin:
+        return True
+    return threshold > 0.50 and score >= 0.50
+
+
 def choose_prompt(
     scores: dict[str, float],
     thresholds: dict[str, float],
@@ -44,8 +59,7 @@ def choose_prompt(
     if fired["blur"]:
         return "blur", PROMPTS["blur"]
     near = any(
-        float(thresholds[label]) - margin <= float(scores[label]) < float(thresholds[label])
-        for label in LABELS
+        _in_doubt(float(scores[label]), float(thresholds[label]), margin) for label in LABELS
     )
     if near:
         return "uncertain", PROMPTS["uncertain"]

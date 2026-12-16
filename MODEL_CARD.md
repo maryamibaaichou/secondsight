@@ -18,6 +18,6 @@ EXIF orientation is applied. The photo is letterboxed to 224×224 RGB with black
 
 ## Limits
 
-The checkpoint, when it exists, was selected on the official VizWiz validation split. That split also tunes the thresholds, so validation F1 is optimistic. The number to quote is the frozen training holdout written by `python -m secondsight.evaluate`.
+The checkpoint was selected on the official VizWiz validation split by macro F1 at a temporary threshold of 0.5. The spoken thresholds then maximize validation F1 for each label. Validation numbers are optimistic. The number to quote is the frozen training holdout written by `python -m secondsight.evaluate`.
 
 The model does not know what the photographer is trying to capture. It does not verify that text is readable. Images scored by the app stay in memory.

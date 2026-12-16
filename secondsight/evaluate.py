@@ -97,11 +97,18 @@ def tex_escape(text: str) -> str:
     )
 
 
+def format_score(value: float) -> str:
+    """Print a probability without rounding a near-zero miss to 0.00."""
+    if value >= 0.005:
+        return f"{value:.2f}"
+    return f"{value:.5f}"
+
+
 def tex_table(results: dict) -> str:
     lines = [
         r"\begin{table}[t]",
         r"\centering",
-        r"\caption{Frozen training holdout. Validation chose each checkpoint and its thresholds.}",
+        r"\caption{Frozen training holdout. Validation chose each checkpoint and the F1-maximizing threshold for each label.}",
         r"\begin{tabular}{lcccc}",
         r"\hline",
         r"Method & Dark F1 & Bright F1 & Blur F1 & Macro F1 \\",
@@ -130,12 +137,24 @@ def tex_table(results: dict) -> str:
         if alarm:
             lines.append(
                 f" The strongest false alarm is {tex_escape(alarm['image'])}, "
-                f"scored {alarm['score']:.2f} for {alarm['label']} with no such vote."
+                f"scored {format_score(alarm['score'])} for {alarm['label']} with no such vote."
             )
         if miss:
             lines.append(
                 f" A missed issue is {tex_escape(miss['image'])}, "
-                f"scored {miss['score']:.2f} for {miss['label']} when the votes mark that flaw."
+                f"scored {format_score(miss['score'])} for {miss['label']} when the votes mark that flaw."
+            )
+    fine = (results.get("methods") or {}).get("MobileNetV3-Small, last blocks fine-tuned")
+    rules = (results.get("methods") or {}).get("Brightness and sharpness rules")
+    if fine and rules:
+        lines.append(r"\paragraph{Precision and recall.} ")
+        for label in ("dark", "bright", "blur"):
+            network = fine["per_label"][label]
+            rule = rules["per_label"][label]
+            lines.append(
+                f" {label.capitalize()}: the network precision/recall/F1 is "
+                f"{network['precision']:.3f}/{network['recall']:.3f}/{network['f1']:.3f}, "
+                f"against {rule['precision']:.3f}/{rule['recall']:.3f}/{rule['f1']:.3f} for the rules."
             )
     return "\n".join(lines)
 
@@ -210,6 +229,7 @@ def evaluate(args: argparse.Namespace) -> None:
         "split": "frozen 15 percent of the official VizWiz training images",
         "holdout_images_scored": int(len(hold_names)),
         "methods": methods,
+        "threshold_rule": "max validation F1",
         "neural_thresholds": thresholds,
         "baseline_thresholds": {key: tuned[key] for key in ("dark_fraction", "bright_fraction", "laplacian_variance")},
         "errors": errors,

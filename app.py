@@ -108,6 +108,24 @@ def _read(detector: TrainedDetector, image, condition: str):
             "These scores are from the trained network. "
             "This condition ignores them and always uses the generic sentence."
         )
+    elif (
+        prompt_id in {"dark", "bright"}
+        and scores["dark"] >= detector.thresholds["dark"]
+        and scores["bright"] >= detector.thresholds["bright"]
+    ):
+        spoken = specific
+        why = "Dark and bright both reached their thresholds. The higher score is the one spoken."
+    elif prompt_id == "uncertain":
+        spoken = specific
+        close = any(
+            detector.thresholds[label] - 0.10 <= scores[label] < detector.thresholds[label]
+            for label in scores
+        )
+        why = (
+            WHY["uncertain"]
+            if close
+            else "Nothing reached its threshold. A dark or bright score is at least 0.50, so the sentence stays unsure."
+        )
     else:
         spoken = specific
         why = WHY[prompt_id]
