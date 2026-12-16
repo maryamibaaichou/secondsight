@@ -74,62 +74,95 @@ PAGE_JS = """
     if (key === "k") { event.preventDefault(); click("keep"); }
     if (key === "n") { event.preventDefault(); click("retake"); }
   });
+  const showStatus = (text) => {
+    const box = document.querySelector("#camera-status textarea");
+    if (box) box.value = text;
+  };
   const wantsPhoto = (text) => {
-    const said = (text || "").toLowerCase().replace(/[^a-z\\s]/g, " ").replace(/\\s+/g, " ");
-    return /\\btake (the |a )?photo\\b/.test(said) || /\\btake (the |a )?picture\\b/.test(said);
+    const said = (text || "").toLowerCase().replace(/[^a-z\\s]/g, " ").replace(/\\s+/g, " ").trim();
+    if (!said || said.length > 48) return false;
+    return /^(please |ok |okay )?(take|snap)( the| a| my)? (photo|picture|pic)( please| now)?$/.test(said);
   };
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   window.__ssListenOn = false;
   window.__ssBusy = false;
   window.__ssHold = false;
+  const openCamera = async () => {
+    if (window.__ssVideo && window.__ssVideo.srcObject) return;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } }
+    });
+    const video = document.createElement("video");
+    video.playsInline = true;
+    video.muted = true;
+    video.setAttribute("playsinline", "");
+    video.style.position = "fixed";
+    video.style.left = "-9999px";
+    video.srcObject = stream;
+    document.body.appendChild(video);
+    await video.play();
+    window.__ssStream = stream;
+    window.__ssVideo = video;
+    window.__ssCameraError = "";
+  };
   if (Recognition) {
     const rec = new Recognition();
     rec.continuous = true;
-    rec.interimResults = false;
+    rec.interimResults = true;
     rec.lang = "en-US";
+    const begin = () => { try { rec.start(); } catch (err) {} };
     rec.onresult = (event) => {
-      if (window.__ssBusy || window.__ssHold) return;
+      let latest = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        if (!event.results[i].isFinal) continue;
-        if (!wantsPhoto(event.results[i][0].transcript)) continue;
-        window.__ssBusy = true;
-        try { rec.stop(); } catch (err) {}
-        const box = document.querySelector("#camera-status textarea");
-        if (box) box.value = "Heard take the photo. Taking the picture.";
-        click("take-photo");
-        break;
+        latest = event.results[i][0].transcript || latest;
       }
+      if (!latest || window.__ssHold || window.__ssBusy) return;
+      if (!wantsPhoto(latest)) {
+        showStatus("Heard: " + latest + ". Say take the photo.");
+        return;
+      }
+      window.__ssBusy = true;
+      showStatus("Heard take the photo. Taking the picture.");
+      click("take-photo");
+    };
+    rec.onerror = (event) => {
+      const reason = event && event.error;
+      if (!reason || reason === "aborted" || reason === "no-speech") return;
+      showStatus("The microphone was blocked (" + reason + "). Use the Take a photo button.");
     };
     rec.onend = () => {
-      if (window.__ssListenOn && !window.__ssBusy) {
-        try { rec.start(); } catch (err) {}
+      if (window.__ssListenOn && !window.__ssBusy) begin();
+    };
+    window.__ssArm = async () => {
+      window.__ssHold = true;
+      window.__ssListenOn = true;
+      window.__ssBusy = false;
+      begin();
+      try {
+        await openCamera();
+      } catch (err) {
+        window.__ssCameraError = (err && err.name) || "camera";
       }
     };
-    window.__ssPrimeMic = () => {
-      window.__ssHold = true;
-      try { rec.start(); } catch (err) {}
-      setTimeout(() => {
-        window.__ssHold = false;
-        try { rec.stop(); } catch (err) {}
-      }, 500);
-    };
+    window.__ssPrimeMic = () => { if (window.__ssArm) window.__ssArm(); };
     window.__ssStartMic = () => {
       window.__ssListenOn = true;
       window.__ssBusy = false;
       window.__ssHold = false;
-      try { rec.start(); } catch (err) {}
-      const box = document.querySelector("#camera-status textarea");
-      if (box) box.value = "Listening. Say take the photo.";
+      begin();
+      showStatus(window.__ssCameraError
+        ? "Listening, but the camera was blocked. Allow camera access, or use Take a photo."
+        : "Listening. Say take the photo.");
     };
     window.__ssStopMic = () => {
-      window.__ssListenOn = false;
-      try { rec.stop(); } catch (err) {}
+      window.__ssHold = true;
     };
   } else {
+    window.__ssArm = async () => {};
     window.__ssPrimeMic = () => {};
     window.__ssStartMic = () => {
-      const box = document.querySelector("#camera-status textarea");
-      if (box) box.value = "This browser cannot hear a command. Use the Take a photo button.";
+      showStatus("This browser cannot hear a command. Use the Take a photo button.");
     };
     window.__ssStopMic = () => {};
   }
@@ -156,7 +189,7 @@ PLAY_JS = """
     if (box) box.focus();
     return;
   }
-  if (window.__ssStopMic) window.__ssStopMic();
+  window.__ssHold = true;
   let tries = 0;
   let sawPause = false;
   const timer = setInterval(() => {
@@ -211,6 +244,37 @@ CAPTURE_JS = """
 async (payload, wording, enabled) => {
   """ + _UNLOCK_LINE + """
   const fail = (message) => ["error:" + message, wording, enabled];
+  const paint = async (video) => {
+    if (!video.videoWidth) {
+      await new Promise((resolve) => {
+        const done = () => resolve();
+        video.addEventListener("loadeddata", done, { once: true });
+        setTimeout(done, 900);
+      });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const longest = Math.max(video.videoWidth || 640, video.videoHeight || 480);
+    const scale = Math.min(1, 1600 / longest);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round((video.videoWidth || 640) * scale));
+    canvas.height = Math.max(1, Math.round((video.videoHeight || 480) * scale));
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return "";
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(blob);
+    });
+  };
+  const ready = window.__ssVideo && window.__ssVideo.srcObject && window.__ssVideo.readyState >= 2;
+  if (ready) {
+    try {
+      await window.__ssVideo.play();
+      const dataUrl = await paint(window.__ssVideo);
+      if (dataUrl) return [dataUrl, wording, enabled];
+    } catch (error) {}
+  }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     return fail("This browser has no camera. Upload a picture instead.");
   }
@@ -218,11 +282,7 @@ async (payload, wording, enabled) => {
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 960 }
-      }
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } }
     });
   } catch (error) {
     return fail("The camera was blocked. Allow camera access, or upload a picture.");
@@ -236,23 +296,8 @@ async (payload, wording, enabled) => {
   document.body.appendChild(video);
   try {
     await video.play();
-    if (!video.videoWidth) {
-      await new Promise((resolve) => { video.onloadedmetadata = () => resolve(); });
-    }
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const longest = Math.max(video.videoWidth || 640, video.videoHeight || 480);
-    const scale = Math.min(1, 1600 / longest);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round((video.videoWidth || 640) * scale));
-    canvas.height = Math.max(1, Math.round((video.videoHeight || 480) * scale));
-    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) return fail("The camera did not return a photo.");
-    const dataUrl = await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.readAsDataURL(blob);
-    });
+    const dataUrl = await paint(video);
+    if (!dataUrl) return fail("The camera did not return a photo.");
     return [dataUrl, wording, enabled];
   } catch (error) {
     return fail("The camera did not return a photo. Upload a picture instead.");
@@ -264,9 +309,9 @@ async (payload, wording, enabled) => {
 """
 
 UNLOCK_JS = """
-(enabled) => {
+async (enabled) => {
   """ + _UNLOCK_LINE + """
-  if (window.__ssPrimeMic) window.__ssPrimeMic();
+  if (window.__ssArm) await window.__ssArm();
   return [enabled];
 }
 """
