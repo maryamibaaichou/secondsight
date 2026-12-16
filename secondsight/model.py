@@ -27,6 +27,24 @@ def freeze_backbone(model: nn.Module) -> None:
         parameter.requires_grad = True
 
 
+def lock_frozen_batchnorm(model: nn.Module) -> int:
+    """Keep frozen BatchNorm statistics fixed.
+
+    ``requires_grad = False`` does not stop a BatchNorm layer from updating
+    its running mean and variance while the module is in train mode. Call
+    this after freezing, and again after ``model.train()``, so a frozen
+    block keeps the statistics it had when it was locked.
+    """
+    locked = 0
+    for module in model.modules():
+        if isinstance(module, nn.modules.batchnorm._BatchNorm) and not any(
+            parameter.requires_grad for parameter in module.parameters()
+        ):
+            module.eval()
+            locked += 1
+    return locked
+
+
 def unfreeze_last_blocks(model: nn.Module, blocks: int = 4) -> None:
     for parameter in model.parameters():
         parameter.requires_grad = False

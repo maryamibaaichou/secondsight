@@ -1,0 +1,30 @@
+{
+  "target": "hard",
+  "seed": 0,
+  "epochs_head": 1,
+  "epochs_finetune": 2,
+  "loss": "unweighted BCEWithLogitsLoss",
+  "batchnorm": "frozen blocks locked",
+  "historical_checkpoint_untouched": true,
+  "history": [
+    {
+      "stage": "frozen",
+      "epoch": 1,
+      "train_loss": 0.2706184918633557,
+      "val_loss": 0.25631669580691147
+    },
+    {
+      "stage": "finetuned",
+      "epoch": 1,
+      "train_loss": 0.23147305099950638,
+      "val_loss": 0.2274941516572556
+    },
+    {
+      "stage": "finetuned",
+      "epoch": 2,
+      "train_loss": 0.20624580727377756,
+      "val_loss": 0.22932551601909315
+    }
+  ],
+  "vote_threshold_constant": 2
+}

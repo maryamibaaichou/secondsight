@@ -1,0 +1,9 @@
+paper,venue,year,dataset,task,guidance,same_as_secondsight,verified_this_session
+"Chiu, Zhao, Gurari","CVPR",2020,"VizWiz-QualityIssues","flaw votes, two of five","no spoken retake experiment in the citation used here","label source",yes
+"Mandal, Ghadiyaram, Gurari, Bovik","IEEE TIP",2023,"LIVE-Meta VI-UGC, 39660 images and patches","quality and distortion prediction","prototype distortion feedback","no; different images and no fixed-detector wording test read here",yes
+"Howard et al.","ICCV",2019,"ImageNet","architecture search","none","backbone only",yes
+"Peterson, Battleday, Griffiths, Russakovsky","ICCV",2019,"CIFAR-10H","soft human labels","none","no; single-label object classes",yes
+"Geifman and El-Yaniv","NeurIPS",2017,"CIFAR and ImageNet","selective classification","reject option","no; their coverage number is not ours",yes
+"Jayant, Ji, White, Bigham","ASSETS",2011,"blind photography","camera guidance","audio during capture","no; camera and words changed together",yes
+"Bigham et al.","UIST",2010,"VizWiz","remote visual questions","human answer, possibly late","different moment",yes
+"Vazquez and Steinfeld","TOCHI",2014,"transit barriers","aiming","spoken direction, tone, or silence","no directional aiming here",yes

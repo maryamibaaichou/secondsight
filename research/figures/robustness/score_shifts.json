@@ -1,0 +1,20 @@
+{
+  "darker": {
+    "dark": 0.2717970549524125,
+    "bright": -0.03689205296016098,
+    "blur": 0.04526340043521486
+  },
+  "brighter": {
+    "dark": -0.015694401008522617,
+    "bright": 0.21847867098570078,
+    "blur": 0.05294585567899048
+  },
+  "blur": {
+    "dark": 0.01085466927277139,
+    "bright": -0.0003341403538229315,
+    "blur": 0.24273550547659398
+  },
+  "sample_size": 40,
+  "sample": "first 40 historical-holdout filenames that are on disk, not a random sample",
+  "checkpoint": "checkpoints/finetuned.pt"
+}

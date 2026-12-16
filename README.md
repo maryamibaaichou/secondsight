@@ -19,9 +19,16 @@ pip install -r requirements.txt
 python app.py
 ```
 
-The app opens locally in Gradio and loads the fine-tuned network in `checkpoints/secondsight.pt`. It does not substitute the brightness and sharpness rules. **Take a photo** captures a frame from the Mac camera through ffmpeg, then scores it. Dropping a photograph scores that file the same way. **Replay** speaks the sentence again.
+The app loads the fine-tuned network in `checkpoints/secondsight.pt`. It does not substitute the brightness and sharpness rules. **Start and hear how to use this** speaks the instructions. When they finish, say **take the photo**. The page hears that command and uses the visitor's camera, then plays the suggestion out loud. **Take a photo** still works as a button. The same words are written on the page. Dropping a photograph scores that file the same way. **Replay** plays the recording again. Turn speech off when a screen reader is already reading the page, so the sentence is spoken once.
 
-Photos are passed through the page as PNG so the startup check does not soften a sharp picture into a blur decision. Local traffic is kept off an HTTP proxy, which otherwise makes Gradio exit as soon as it prints the address.
+```bash
+python app.py --public
+python scripts/open_public_link.py
+```
+
+`--public` hides the button that would photograph the computer running the model. `open_public_link.py` prints a public link and keeps it open. The link works while this computer is on and both commands are still running. The photo is scored in memory and is not saved. A local run without `--public` also offers **Capture from this computer's camera**, which uses ffmpeg on this Mac.
+
+Photos are passed through the page as PNG so the startup check does not soften a sharp picture into a blur decision. Local traffic is kept off an HTTP proxy, which otherwise makes Gradio exit as soon as it prints the address. The spoken file is made with macOS `say` when that command exists, and with espeak otherwise. If neither exists, the written sentence remains and the browser voice is the fallback.
 
 `samples/` holds synthetic drawings used by the unit tests. They are not VizWiz images and they are not the demo.
 

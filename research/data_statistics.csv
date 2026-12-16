@@ -1,0 +1,5 @@
+split,records,missing_images,dark,bright,blur,dark_and_blur,bright_and_blur,dark_and_bright
+official_train,23431,0,1367,1248,9552,691,803,118
+fit,19771,0,1157,1057,8086,582,676,103
+historical_holdout,3660,0,210,191,1466,109,127,15
+official_val,7750,0,476,476,3279,252,313,50

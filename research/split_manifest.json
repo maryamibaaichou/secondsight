@@ -1,0 +1,10 @@
+{
+  "rule": "historical holdout = sha1(filename) first 8 hex digits as int, modulo 100, less than 15",
+  "official_test_labeled": false,
+  "counts": {
+    "official_train": 23431,
+    "fit": 19771,
+    "historical_holdout": 3660,
+    "official_val": 7750
+  }
+}

@@ -1,0 +1,12 @@
+method,split,macro_f1,status
+brightness_and_sharpness_rules,historical_holdout,0.462386,reproduced
+frozen_mobilenet_own_validation_thresholds,historical_holdout,0.581716,reproduced
+finetuned_mobilenet_validation_f1_thresholds,historical_holdout,0.626025,reproduced
+finetuned_fixed_threshold_0.5,historical_holdout,0.568036,executed
+finetuned_precision_floor_0.50,historical_holdout,0.590819,executed_negative
+finetuned_temperature_then_f1,historical_holdout,0.623527,executed_no_gain
+hard_unweighted_1plus2_seed0,historical_holdout,0.641616,executed_different_recipe_not_a_replacement
+soft_unweighted_1plus2_seed0,historical_holdout,0.647315,executed_different_recipe_not_a_replacement
+resnet18,none,,not_run
+focal_loss,none,,not_run
+hybrid_features,none,,not_run

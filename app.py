@@ -1,30 +1,41 @@
-"""Local camera assistant. The trained network is loaded once. Photos stay in memory."""
+"""Spoken camera assistant. The trained network is loaded once. Photos stay in memory."""
 
 from __future__ import annotations
 
+import argparse
+import base64
+import io
 import shutil
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 
 import gradio as gr
 import numpy as np
 from PIL import Image
 
-from secondsight.prompts import GENERIC_PROMPT, choose_prompt
+from secondsight.prompts import GENERIC_PROMPT, PROMPTS, choose_prompt
+from secondsight.speech import synthesize
 
 ROOT = Path(__file__).resolve().parent
 CHECKPOINT = ROOT / "checkpoints" / "secondsight.pt"
 
-SPEAK_JS = """
-(text, enabled) => {
-  if (!enabled || !text) return;
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.rate = 0.95;
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utter);
-}
-"""
+WELCOME = (
+    "SecondSight. You do not have to look for a button. "
+    "When I finish speaking, say take the photo. "
+    "I will say if it is too dark, too bright, or blurry. "
+    "Say take the photo again for another picture. "
+    "You decide whether to keep the picture. "
+    "The photo is sent to the computer running the model and is not saved. "
+    "I cannot check what the object is, or whether writing can be read."
+)
+KEPT = "Kept this photo in this session. It was not saved as a file."
+CLEARED = "Cleared. Take another photo when you are ready."
+NO_PHOTO = "No photo arrived. Allow the camera, or upload a picture."
+SCORED = "Playing the suggestion."
+SCORED_QUIET = "The suggestion is written below. Speech is off."
+VOICE_FAILED = "The spoken voice did not start. The words are written below."
 
 WHY = {
     "dark": "Darkness is the only label at or above its threshold, so the dark sentence is used.",
@@ -35,6 +46,237 @@ WHY = {
     "uncertain": "Nothing reached its threshold, and one score is within 0.10 below it, so the sentence stays unsure.",
     "none": "No label reached its threshold, so the clear-photo sentence is used.",
 }
+
+# A tiny silent clip, played inside the click, so the browser will allow the
+# suggestion to play after the model answers. Each handler must stay a single
+# function expression; a statement in front of it is discarded.
+_UNLOCK_LINE = (
+    'const primer = new Audio("data:audio/wav;base64,UklGRmQBAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==");\n'
+    "  primer.play().catch(() => {});"
+)
+
+PAGE_JS = """
+() => {
+  if (window.__secondsightKeys) return;
+  window.__secondsightKeys = true;
+  const click = (id) => {
+    const node = document.getElementById(id);
+    const button = node && node.tagName === "BUTTON" ? node : node && node.querySelector("button");
+    if (button) button.click();
+  };
+  document.addEventListener("keydown", (event) => {
+    const tag = (event.target && event.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "s") { event.preventDefault(); click("start-listen"); }
+    if (key === "t") { event.preventDefault(); click("take-photo"); }
+    if (key === "r") { event.preventDefault(); click("replay"); }
+    if (key === "k") { event.preventDefault(); click("keep"); }
+    if (key === "n") { event.preventDefault(); click("retake"); }
+  });
+  const wantsPhoto = (text) => {
+    const said = (text || "").toLowerCase().replace(/[^a-z\\s]/g, " ").replace(/\\s+/g, " ");
+    return /\\btake (the |a )?photo\\b/.test(said) || /\\btake (the |a )?picture\\b/.test(said);
+  };
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  window.__ssListenOn = false;
+  window.__ssBusy = false;
+  window.__ssHold = false;
+  if (Recognition) {
+    const rec = new Recognition();
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.lang = "en-US";
+    rec.onresult = (event) => {
+      if (window.__ssBusy || window.__ssHold) return;
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        if (!event.results[i].isFinal) continue;
+        if (!wantsPhoto(event.results[i][0].transcript)) continue;
+        window.__ssBusy = true;
+        try { rec.stop(); } catch (err) {}
+        const box = document.querySelector("#camera-status textarea");
+        if (box) box.value = "Heard take the photo. Taking the picture.";
+        click("take-photo");
+        break;
+      }
+    };
+    rec.onend = () => {
+      if (window.__ssListenOn && !window.__ssBusy) {
+        try { rec.start(); } catch (err) {}
+      }
+    };
+    window.__ssPrimeMic = () => {
+      window.__ssHold = true;
+      try { rec.start(); } catch (err) {}
+      setTimeout(() => {
+        window.__ssHold = false;
+        try { rec.stop(); } catch (err) {}
+      }, 500);
+    };
+    window.__ssStartMic = () => {
+      window.__ssListenOn = true;
+      window.__ssBusy = false;
+      window.__ssHold = false;
+      try { rec.start(); } catch (err) {}
+      const box = document.querySelector("#camera-status textarea");
+      if (box) box.value = "Listening. Say take the photo.";
+    };
+    window.__ssStopMic = () => {
+      window.__ssListenOn = false;
+      try { rec.stop(); } catch (err) {}
+    };
+  } else {
+    window.__ssPrimeMic = () => {};
+    window.__ssStartMic = () => {
+      const box = document.querySelector("#camera-status textarea");
+      if (box) box.value = "This browser cannot hear a command. Use the Take a photo button.";
+    };
+    window.__ssStopMic = () => {};
+  }
+  const start = document.getElementById("start-listen");
+  const button = start && start.tagName === "BUTTON" ? start : start && start.querySelector("button");
+  if (button) button.focus();
+}
+"""
+
+PLAY_JS = """
+(enabled) => {
+  const speakText = (done) => {
+    const box = document.querySelector("#sentence textarea");
+    const text = box && box.value;
+    if (!text || !window.speechSynthesis) { if (done) done(); return; }
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 0.95;
+    utter.onend = () => { if (done) done(); };
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  };
+  if (!enabled) {
+    const box = document.querySelector("#sentence textarea");
+    if (box) box.focus();
+    return;
+  }
+  if (window.__ssStopMic) window.__ssStopMic();
+  let tries = 0;
+  let sawPause = false;
+  const timer = setInterval(() => {
+    tries += 1;
+    const root = document.querySelector("#voice");
+    const buttons = root ? [...root.querySelectorAll("button")] : [];
+    const pause = buttons.find((button) => (button.getAttribute("aria-label") || "").indexOf("Pause") === 0);
+    const play = buttons.find((button) => (button.getAttribute("aria-label") || "") === "Play");
+    if (pause) sawPause = true;
+    if (sawPause && !pause) {
+      clearInterval(timer);
+      if (window.__ssStartMic) window.__ssStartMic();
+      return;
+    }
+    if (!sawPause && play && tries === 12) play.click();
+    if (!sawPause && tries === 30) {
+      clearInterval(timer);
+      speakText(() => { if (window.__ssStartMic) window.__ssStartMic(); });
+    }
+    if (tries > 450) {
+      clearInterval(timer);
+      if (window.__ssStartMic) window.__ssStartMic();
+    }
+  }, 100);
+}
+"""
+
+REPLAY_JS = """
+(enabled) => {
+  const box = document.querySelector("#sentence textarea");
+  const text = box && box.value;
+  if (!enabled) {
+    if (box) box.focus();
+    return;
+  }
+  const audio = document.querySelector("#voice audio");
+  if (audio && audio.src) {
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+    return;
+  }
+  const play = document.querySelector('#voice button[aria-label="Play"]');
+  if (play) { play.click(); return; }
+  if (text && window.speechSynthesis) {
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  }
+}
+"""
+
+CAPTURE_JS = """
+async (payload, wording, enabled) => {
+  """ + _UNLOCK_LINE + """
+  const fail = (message) => ["error:" + message, wording, enabled];
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return fail("This browser has no camera. Upload a picture instead.");
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      }
+    });
+  } catch (error) {
+    return fail("The camera was blocked. Allow camera access, or upload a picture.");
+  }
+  const video = document.createElement("video");
+  video.playsInline = true;
+  video.muted = true;
+  video.style.position = "fixed";
+  video.style.left = "-9999px";
+  video.srcObject = stream;
+  document.body.appendChild(video);
+  try {
+    await video.play();
+    if (!video.videoWidth) {
+      await new Promise((resolve) => { video.onloadedmetadata = () => resolve(); });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const longest = Math.max(video.videoWidth || 640, video.videoHeight || 480);
+    const scale = Math.min(1, 1600 / longest);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round((video.videoWidth || 640) * scale));
+    canvas.height = Math.max(1, Math.round((video.videoHeight || 480) * scale));
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return fail("The camera did not return a photo.");
+    const dataUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsDataURL(blob);
+    });
+    return [dataUrl, wording, enabled];
+  } catch (error) {
+    return fail("The camera did not return a photo. Upload a picture instead.");
+  } finally {
+    stream.getTracks().forEach((track) => track.stop());
+    video.remove();
+  }
+}
+"""
+
+UNLOCK_JS = """
+(enabled) => {
+  """ + _UNLOCK_LINE + """
+  if (window.__ssPrimeMic) window.__ssPrimeMic();
+  return [enabled];
+}
+"""
+
+MAC_UNLOCK_JS = """
+(wording, enabled) => {
+  """ + _UNLOCK_LINE + """
+  return [wording, enabled];
+}
+"""
 
 
 class TrainedDetector:
@@ -73,6 +315,33 @@ class TrainedDetector:
         return {label: float(probabilities[index]) for index, label in enumerate(self.labels)}
 
 
+def photo_from_payload(image) -> Image.Image | None:
+    """Accept a browser data URL, a Gradio array, or a PIL image."""
+    if image is None:
+        return None
+    if isinstance(image, str):
+        if image == "":
+            return None
+        if not image.startswith("data:image") or len(image) > 12_000_000:
+            return None
+        _, encoded = image.split(",", 1)
+        try:
+            raw = base64.b64decode(encoded, validate=False)
+            return Image.open(io.BytesIO(raw)).convert("RGB")
+        except Exception:
+            return None
+    if isinstance(image, np.ndarray):
+        array = image
+        if array.dtype != np.uint8:
+            array = np.clip(array, 0, 255).astype(np.uint8)
+        if array.ndim == 2:
+            return Image.fromarray(array, mode="L").convert("RGB")
+        return Image.fromarray(array[..., :3]).convert("RGB")
+    if isinstance(image, Image.Image):
+        return image.convert("RGB")
+    return None
+
+
 def _ffmpeg() -> str:
     found = shutil.which("ffmpeg")
     if found:
@@ -83,23 +352,22 @@ def _ffmpeg() -> str:
     raise FileNotFoundError("ffmpeg is not installed")
 
 
-def _as_photo(image) -> Image.Image | None:
-    if image is None:
-        return None
-    if isinstance(image, np.ndarray):
-        return Image.fromarray(image).convert("RGB")
-    return image.convert("RGB")
-
-
 def _meter(score: float, threshold: float) -> str:
     state = "speaks" if score >= threshold else "quiet"
     return f"{score:.3f}    threshold {threshold:.3f}    {state}"
 
 
-def _read(detector: TrainedDetector, image, condition: str):
-    photo = _as_photo(image)
-    if photo is None:
-        return "", "Take a photo, or drop a real photograph here.", "", "", "", detector.model_line
+def _voice(enabled: bool, text: str):
+    if not enabled or not text.strip():
+        return None
+    try:
+        return synthesize(text)
+    except Exception as exc:
+        print(f"voice failed: {exc}", flush=True)
+        return None
+
+
+def _advice(detector: TrainedDetector, photo: Image.Image, condition: str):
     scores = detector.scores_for(photo)
     prompt_id, specific = choose_prompt(scores, detector.thresholds)
     if condition == "Generic retake":
@@ -139,12 +407,31 @@ def _read(detector: TrainedDetector, image, condition: str):
     )
 
 
+def _heard(enabled: bool, spoken: str, why: str, dark: str, bright: str, blur: str, model_line: str):
+    voice = _voice(enabled, spoken)
+    status = SCORED if voice is not None else (VOICE_FAILED if enabled else SCORED_QUIET)
+    return status, voice, spoken, why, dark, bright, blur, model_line
+
+
+def _empty(detector: TrainedDetector, enabled: bool, message: str):
+    return (
+        message,
+        _voice(enabled, message),
+        message,
+        "",
+        "",
+        "",
+        "",
+        detector.model_line,
+    )
+
+
 def capture_from_mac():
     """One settled frame from the built-in camera. The file is deleted once it is in memory."""
     try:
         ffmpeg = _ffmpeg()
     except FileNotFoundError:
-        return gr.skip(), "ffmpeg is not installed, so this Mac cannot capture a photo."
+        return None, "ffmpeg is not installed, so this Mac cannot capture a photo."
     with tempfile.TemporaryDirectory(prefix="secondsight-") as folder:
         pattern = str(Path(folder) / "frame_%02d.jpg")
         command = [
@@ -168,109 +455,226 @@ def capture_from_mac():
         try:
             completed = subprocess.run(command, capture_output=True, text=True, timeout=15)
         except subprocess.TimeoutExpired:
-            return gr.skip(), "The camera did not answer in time. Allow camera access, then try again."
+            return None, "The camera did not answer in time. Allow camera access, then try again."
         frames = sorted(Path(folder).glob("frame_*.jpg"))
         if completed.returncode != 0 or not frames:
             detail = (completed.stderr or "The camera did not return a photo.").strip().splitlines()
-            return gr.skip(), detail[-1][:300] if detail else "The camera did not return a photo."
-        image = np.asarray(Image.open(frames[-1]).convert("RGB"))
-    return image, "Captured from the Mac camera. The photo stays in this session."
+            return None, detail[-1][:300] if detail else "The camera did not return a photo."
+        image = Image.open(frames[-1]).convert("RGB")
+        image.load()
+    return image, "Captured from this computer's camera. The photo stays in this session."
 
 
-def keep_photo(image):
-    if image is None:
-        return "There is no photo to keep."
-    return "Kept this photo in the session. It was not written to disk."
+def _warm_voice() -> None:
+    lines = [WELCOME, KEPT, CLEARED, NO_PHOTO, GENERIC_PROMPT, *PROMPTS.values()]
+    for line in lines:
+        try:
+            synthesize(line)
+        except Exception as exc:
+            print(f"voice warmup stopped: {exc}", flush=True)
+            return
+    print("voice ready", flush=True)
 
 
-def build(detector: TrainedDetector) -> gr.Blocks:
+def build(detector: TrainedDetector, *, allow_mac_camera: bool) -> gr.Blocks:
     dark_t = detector.thresholds["dark"]
     bright_t = detector.thresholds["bright"]
     blur_t = detector.thresholds["blur"]
     css = """
     #sentence textarea {
-        font-size: 1.35rem;
+        font-size: 1.45rem;
         font-weight: 650;
         line-height: 1.45;
     }
+    #start-listen, #take-photo {
+        min-height: 4.6rem;
+        font-size: 1.45rem;
+        font-weight: 700;
+    }
+    #replay, #keep, #retake {
+        min-height: 3.2rem;
+        font-size: 1.12rem;
+    }
+    #voice { margin-top: 0.4rem; }
     """
     theme = gr.themes.Soft(primary_hue="purple", neutral_hue="slate")
     with gr.Blocks(title="SecondSight") as demo:
         gr.Markdown(
             f"""# SecondSight
-            One spoken suggestion while the object is still in reach. You keep the decision.
+            One spoken suggestion. You keep the decision.
 
-            This page runs the **fine-tuned MobileNetV3-Small** trained on VizWiz.
+            Press **Start and hear how to use this**. When the instructions finish, say **take the photo**.
+            You do not have to look for the button. The suggestion is played out loud, and the same words are written underneath.
             A flaw was learned only when at least two of five workers marked it.
-            A label speaks when its score reaches the validation threshold:
-            dark **{dark_t:.3f}**, bright **{bright_t:.3f}**, blur **{blur_t:.3f}**.
+            Spoken when a score reaches dark **{dark_t:.3f}**, bright **{bright_t:.3f}**, or blur **{blur_t:.3f}**.
             """
         )
+        start = gr.Button("Start and hear how to use this", variant="primary", elem_id="start-listen")
+        speak = gr.Checkbox(
+            value=True,
+            label="Speak out loud. Turn this off when a screen reader is already reading the page, so the sentence is spoken once.",
+        )
+        take = gr.Button("Take a photo", variant="primary", elem_id="take-photo")
+        payload = gr.Textbox(visible=False)
+        image = gr.Image(
+            type="numpy",
+            label="Photograph. You can also upload a picture here.",
+            sources=["webcam", "upload", "clipboard"],
+            format="png",
+            height=380,
+            elem_id="photo",
+            buttons=[],
+            webcam_options=gr.WebcamOptions(
+                mirror=False,
+                constraints={"facingMode": {"ideal": "environment"}},
+            ),
+            alt_text="Your photograph. The suggestion is in Listen.",
+        )
+        voice = gr.Audio(label="Listen", autoplay=True, interactive=False, elem_id="voice")
+        prompt = gr.Textbox(label="The same words, written down", lines=4, elem_id="sentence")
         with gr.Row():
-            with gr.Column(scale=5):
-                take = gr.Button("Take a photo", variant="primary", size="lg")
-                image = gr.Image(
-                    type="numpy",
-                    label="Photograph",
-                    sources=["upload", "clipboard"],
-                    format="png",
-                    height=420,
-                )
-                status = gr.Textbox(
-                    label="Camera",
-                    value="Take a photo uses this Mac’s camera. Or drop a photograph you already have.",
-                    interactive=False,
-                    lines=2,
-                )
-            with gr.Column(scale=6):
-                prompt = gr.Textbox(label="Say this", lines=3, elem_id="sentence")
-                why = gr.Textbox(label="Why", lines=3)
-                with gr.Row():
-                    dark = gr.Textbox(label="Dark")
-                    bright = gr.Textbox(label="Bright")
-                    blur = gr.Textbox(label="Blur")
-                model_line = gr.Textbox(label="Model", value=detector.model_line, interactive=False)
-                condition = gr.Radio(
-                    ["Specific instruction", "Generic retake"],
-                    value="Specific instruction",
-                    label="Experiment. The detector stays the same. Only the sentence changes.",
-                )
-                speak = gr.Checkbox(value=True, label="Speak the suggestion")
-                with gr.Row():
-                    replay = gr.Button("Replay")
-                    keep = gr.Button("Keep photo")
-                    retake = gr.Button("Retake")
-        gr.Markdown(
-            "A sharp photo of the wrong side can still pass. "
-            "The network does not check framing, what the object is, or whether text is readable. "
-            "Turn speech off if a screen reader is already reading the page."
+            replay = gr.Button("Replay", elem_id="replay")
+            keep = gr.Button("Keep photo", elem_id="keep")
+            retake = gr.Button("Retake", elem_id="retake")
+        status = gr.Textbox(
+            label="Status",
+            value="Start plays the instructions. Then say take the photo.",
+            interactive=False,
+            lines=2,
+            elem_id="camera-status",
         )
+        with gr.Accordion("Scores, for a sighted check", open=False):
+            gr.Markdown(
+                "These numbers are for the course demo. The photographer hears the sentence in Listen, not these scores. "
+                "A sharp photo of the wrong side can still pass."
+            )
+            why = gr.Textbox(label="Why this sentence", lines=3)
+            with gr.Row():
+                dark = gr.Textbox(label="Dark")
+                bright = gr.Textbox(label="Bright")
+                blur = gr.Textbox(label="Blur")
+            model_line = gr.Textbox(label="Model", value=detector.model_line, interactive=False)
+            condition = gr.Radio(
+                ["Specific instruction", "Generic retake"],
+                value="Specific instruction",
+                label="Experiment. The detector stays the same. Only the sentence changes.",
+            )
+            mac = None
+            if allow_mac_camera:
+                mac = gr.Button("Capture from this computer's camera")
+                gr.Markdown(
+                    "That button uses the camera on the computer running the model. "
+                    "On a public link, use Take a photo so the picture comes from the visitor."
+                )
 
-        reading = [prompt, why, dark, bright, blur, model_line]
+        heard = [status, voice, prompt, why, dark, bright, blur, model_line]
 
-        def take_photo(wording):
-            photo, camera = capture_from_mac()
-            if not isinstance(photo, np.ndarray):
-                return (gr.skip(), camera, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
-            return (photo, camera, *_read(detector, photo, wording))
+        def welcome(enabled):
+            voice_out = _voice(bool(enabled), WELCOME)
+            note = SCORED if voice_out is not None else (VOICE_FAILED if enabled else SCORED_QUIET)
+            return voice_out, WELCOME, note
 
-        def read_existing(photo, wording):
+        def from_browser(data_url, wording, enabled):
+            if isinstance(data_url, str) and data_url.startswith("error:"):
+                message = data_url.split(":", 1)[1][:300] or NO_PHOTO
+                return (gr.skip(), *_empty(detector, bool(enabled), message))
+            photo = photo_from_payload(data_url)
             if photo is None:
-                return ("", "Take a photo, or drop a real photograph here.", "", "", "", detector.model_line)
-            return _read(detector, photo, wording)
+                return (gr.skip(), *_empty(detector, bool(enabled), NO_PHOTO))
+            advice = _advice(detector, photo, wording)
+            return (np.asarray(photo), *_heard(bool(enabled), *advice))
 
-        def announce(event):
-            return event.then(fn=None, inputs=[prompt, speak], js=SPEAK_JS)
+        def from_upload(photo_value, wording, enabled):
+            photo = photo_from_payload(photo_value)
+            if photo is None:
+                return _empty(detector, bool(enabled), NO_PHOTO)
+            return _heard(bool(enabled), *_advice(detector, photo, wording))
 
-        announce(take.click(take_photo, inputs=[condition], outputs=[image, status, *reading]))
-        announce(image.upload(read_existing, inputs=[image, condition], outputs=reading))
-        announce(condition.change(read_existing, inputs=[image, condition], outputs=reading))
-        replay.click(fn=None, inputs=[prompt, speak], js=SPEAK_JS)
-        keep.click(keep_photo, inputs=image, outputs=status)
-        retake.click(
-            lambda: (None, "Ready for another photo.", "", "", "", "", "", detector.model_line),
-            outputs=[image, status, *reading],
+        def from_condition(photo_value, wording, enabled):
+            photo = photo_from_payload(photo_value)
+            if photo is None:
+                return (gr.skip(),) * len(heard)
+            return _heard(bool(enabled), *_advice(detector, photo, wording))
+
+        def from_mac(wording, enabled):
+            photo, camera = capture_from_mac()
+            if photo is None:
+                empty = _empty(detector, bool(enabled), camera)
+                return (gr.skip(), *empty)
+            advice = _advice(detector, photo, wording)
+            heard_now = _heard(bool(enabled), *advice)
+            return (np.asarray(photo), camera, *heard_now[1:])
+
+        def keep_photo(photo_value):
+            if photo_from_payload(photo_value) is None:
+                return "There is no photo to keep."
+            return KEPT
+
+        def clear_photo(enabled):
+            voice_out = _voice(bool(enabled), CLEARED)
+            return (
+                None,
+                CLEARED,
+                voice_out,
+                CLEARED,
+                "",
+                "",
+                "",
+                "",
+                detector.model_line,
+            )
+
+        def play_after(event):
+            return event.then(fn=None, inputs=[speak], js=PLAY_JS)
+
+        play_after(start.click(welcome, inputs=[speak], outputs=[voice, prompt, status], js=UNLOCK_JS))
+        play_after(
+            take.click(
+                from_browser,
+                inputs=[payload, condition, speak],
+                outputs=[image, *heard],
+                js=CAPTURE_JS,
+            )
         )
+        play_after(image.upload(from_upload, inputs=[image, condition, speak], outputs=heard))
+        play_after(condition.change(from_condition, inputs=[image, condition, speak], outputs=heard))
+        replay.click(fn=None, inputs=[speak], js=REPLAY_JS)
+        keep.click(keep_photo, inputs=[image], outputs=[status]).then(
+            fn=None,
+            inputs=[status, speak],
+            js="""
+            (message, enabled) => {
+              if (!message) return;
+              if (!enabled) {
+                const box = document.querySelector("#camera-status textarea");
+                if (box) box.focus();
+                return;
+              }
+              if (!window.speechSynthesis) return;
+              const utter = new SpeechSynthesisUtterance(message);
+              utter.rate = 0.95;
+              window.speechSynthesis.cancel();
+              window.speechSynthesis.speak(utter);
+            }
+            """,
+        )
+        play_after(
+            retake.click(
+                clear_photo,
+                inputs=[speak],
+                outputs=[image, status, voice, prompt, why, dark, bright, blur, model_line],
+            )
+        )
+        if mac is not None:
+            play_after(
+                mac.click(
+                    from_mac,
+                    inputs=[condition, speak],
+                    outputs=[image, status, voice, prompt, why, dark, bright, blur, model_line],
+                    js=MAC_UNLOCK_JS,
+                )
+            )
+        demo.load(fn=None, js=PAGE_JS)
     return demo, theme, css
 
 
@@ -286,12 +690,25 @@ def _keep_local_traffic_off_the_proxy() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the SecondSight spoken assistant.")
+    parser.add_argument(
+        "--share",
+        action="store_true",
+        help="Ask Gradio for a public link. Take a photo uses the visitor's camera.",
+    )
+    parser.add_argument(
+        "--public",
+        action="store_true",
+        help="Hide this computer's camera so a tunnel in front of the page is safe for visitors.",
+    )
+    args = parser.parse_args()
     _keep_local_traffic_off_the_proxy()
     if not CHECKPOINT.exists():
         raise SystemExit(f"Trained checkpoint not found: {CHECKPOINT}")
     detector = TrainedDetector.open(CHECKPOINT)
-    demo, theme, css = build(detector)
-    demo.launch(theme=theme, css=css)
+    threading.Thread(target=_warm_voice, name="secondsight-voice", daemon=True).start()
+    demo, theme, css = build(detector, allow_mac_camera=not (args.share or args.public))
+    demo.launch(theme=theme, css=css, share=args.share, server_port=7860)
 
 
 if __name__ == "__main__":

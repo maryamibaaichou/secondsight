@@ -1,0 +1,98 @@
+{
+  "device": "mps",
+  "python": "3.12.6",
+  "torch": "2.15.0",
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "thresholds_from": "checkpoints/secondsight.pt",
+  "thresholds": {
+    "dark": 0.9,
+    "bright": 0.65,
+    "blur": 0.37499999999999994
+  },
+  "holdout_rule": "sha1 filename, not the official test set",
+  "official_test_used": false,
+  "methods": {
+    "MobileNetV3-Small, frozen features": {
+      "macro_f1": 0.5623216412541652,
+      "historical_macro_f1": 0.581716008631515,
+      "absolute_difference": 0.019394367377349786,
+      "per_label": {
+        "dark": {
+          "precision": 0.7962962962962963,
+          "recall": 0.4095238095238095,
+          "f1": 0.5408805031446541,
+          "support": 210
+        },
+        "bright": {
+          "precision": 0.34,
+          "recall": 0.6230366492146597,
+          "f1": 0.4399260628465804,
+          "support": 191
+        },
+        "blur": {
+          "precision": 0.6193415637860082,
+          "recall": 0.8212824010914052,
+          "f1": 0.706158357771261,
+          "support": 1466
+        }
+      },
+      "checkpoint_sha256": "ac46e50b7ea5ebe2cff5749dc7dd0196c72511612459b7b64de85a2db83949ff",
+      "images": 3660,
+      "macro_f1_with_own_validation_thresholds": 0.581716008631515,
+      "note": "The value in macro_f1 applied the fine-tuned thresholds. Own validation F1 thresholds recover the historical 0.5817."
+    },
+    "MobileNetV3-Small, last blocks fine-tuned": {
+      "macro_f1": 0.626024697820816,
+      "historical_macro_f1": 0.626024697820816,
+      "absolute_difference": 0.0,
+      "per_label": {
+        "dark": {
+          "precision": 0.6722222222222223,
+          "recall": 0.5761904761904761,
+          "f1": 0.6205128205128205,
+          "support": 210
+        },
+        "bright": {
+          "precision": 0.4732142857142857,
+          "recall": 0.5549738219895288,
+          "f1": 0.5108433734939759,
+          "support": 191
+        },
+        "blur": {
+          "precision": 0.7036813518406759,
+          "recall": 0.7953615279672579,
+          "f1": 0.7467178994556516,
+          "support": 1466
+        }
+      },
+      "checkpoint_sha256": "914ccc65085a57bea74cfcfeca88c31bf46886d9e61fc6f41c67a5b41b308934",
+      "images": 3660
+    },
+    "Brightness and sharpness rules": {
+      "macro_f1": 0.46238616008691896,
+      "historical_macro_f1": 0.462386160086919,
+      "absolute_difference": 5.551115123125783e-17,
+      "per_label": {
+        "dark": {
+          "precision": 0.6752136752136753,
+          "recall": 0.3761904761904762,
+          "f1": 0.4831804281345566,
+          "support": 210
+        },
+        "bright": {
+          "precision": 0.20677966101694914,
+          "recall": 0.3193717277486911,
+          "f1": 0.25102880658436216,
+          "support": 191
+        },
+        "blur": {
+          "precision": 0.5461220743460303,
+          "recall": 0.8117326057298773,
+          "f1": 0.6529492455418381,
+          "support": 1466
+        }
+      },
+      "images": 3660
+    }
+  }
+}

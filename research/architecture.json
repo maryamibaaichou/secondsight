@@ -1,0 +1,35 @@
+{
+  "input": [
+    1,
+    3,
+    224,
+    224
+  ],
+  "imagenet_mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "imagenet_std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "outputs": [
+    "dark",
+    "bright",
+    "blur"
+  ],
+  "activation_on_outputs": "sigmoid, applied outside the module",
+  "total_parameters": 1520931,
+  "trainable_when_backbone_frozen": 593923,
+  "trainable_when_last_four_blocks_unfrozen": 1330411,
+  "frozen_parameters_in_head_only_stage": 927008,
+  "flops_one_image_torch_flop_counter": 110978944,
+  "flop_counter_note": "Torch FlopCounterMode total. MACs are not identical to this FLOP count; the tool's own convention is used.",
+  "checkpoint_file_bytes": {
+    "frozen.pt": 6210973,
+    "finetuned.pt": 6214987,
+    "secondsight.pt": 6215487
+  }
+}

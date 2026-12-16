@@ -1,0 +1,175 @@
+{
+  "temperatures_fit_on_validation": {
+    "dark": 1.4,
+    "bright": 1.4,
+    "blur": 1.2000000000000002
+  },
+  "uncalibrated_holdout": {
+    "dark": {
+      "ece": 0.08136385541583906,
+      "brier_binary": 0.06297809390405394,
+      "average_precision": 0.6640953219532104,
+      "roc_auc": 0.9240048309178746
+    },
+    "bright": {
+      "ece": 0.04977217960857532,
+      "brier_binary": 0.05121110412403114,
+      "average_precision": 0.4998480897779429,
+      "roc_auc": 0.8877092392001557
+    },
+    "blur": {
+      "ece": 0.04482684128911711,
+      "brier_binary": 0.14144305733704554,
+      "average_precision": 0.8366818480772992,
+      "roc_auc": 0.8703036061390299
+    }
+  },
+  "temperature_scaled_holdout": {
+    "dark": {
+      "ece": 0.10240391410757155,
+      "brier_binary": 0.06267827277545511,
+      "average_precision": 0.6640953219532103,
+      "roc_auc": 0.9240048309178746
+    },
+    "bright": {
+      "ece": 0.06215531806224669,
+      "brier_binary": 0.05090188339848192,
+      "average_precision": 0.4998480897779429,
+      "roc_auc": 0.8877092392001558
+    },
+    "blur": {
+      "ece": 0.02770102248459151,
+      "brier_binary": 0.14043787526306709,
+      "average_precision": 0.8366818480772992,
+      "roc_auc": 0.8703036061390299
+    }
+  },
+  "brier_against_vote_fraction": {
+    "dark": 0.05093678317442939,
+    "bright": 0.03756553855910545,
+    "blur": 0.07983449673013829
+  },
+  "operating_points": {
+    "T1_fixed_0.5": {
+      "thresholds": {
+        "dark": 0.5,
+        "bright": 0.5,
+        "blur": 0.5
+      },
+      "macro_f1": 0.5680359869107243,
+      "per_label_f1": {
+        "dark": 0.4834123222748815,
+        "bright": 0.4774193548387097,
+        "blur": 0.7432762836185819
+      },
+      "per_label_precision": {
+        "dark": 0.3617021276595745,
+        "bright": 0.4051094890510949,
+        "blur": 0.7616320687186829
+      },
+      "per_label_recall": {
+        "dark": 0.7285714285714285,
+        "bright": 0.581151832460733,
+        "blur": 0.7257844474761255
+      }
+    },
+    "T2_validation_f1": {
+      "thresholds": {
+        "dark": 0.9,
+        "bright": 0.65,
+        "blur": 0.37499999999999994
+      },
+      "macro_f1": 0.626024697820816,
+      "per_label_f1": {
+        "dark": 0.6205128205128205,
+        "bright": 0.5108433734939759,
+        "blur": 0.7467178994556516
+      },
+      "per_label_precision": {
+        "dark": 0.6722222222222223,
+        "bright": 0.4732142857142857,
+        "blur": 0.7036813518406759
+      },
+      "per_label_recall": {
+        "dark": 0.5761904761904761,
+        "bright": 0.5549738219895288,
+        "blur": 0.7953615279672579
+      }
+    },
+    "T2_thresholds_stored_in_checkpoint": {
+      "thresholds": {
+        "dark": 0.9,
+        "bright": 0.65,
+        "blur": 0.37499999999999994
+      },
+      "macro_f1": 0.626024697820816,
+      "per_label_f1": {
+        "dark": 0.6205128205128205,
+        "bright": 0.5108433734939759,
+        "blur": 0.7467178994556516
+      },
+      "per_label_precision": {
+        "dark": 0.6722222222222223,
+        "bright": 0.4732142857142857,
+        "blur": 0.7036813518406759
+      },
+      "per_label_recall": {
+        "dark": 0.5761904761904761,
+        "bright": 0.5549738219895288,
+        "blur": 0.7953615279672579
+      }
+    },
+    "T3_precision_at_least_0.50_then_max_recall": {
+      "thresholds": {
+        "dark": 0.85,
+        "bright": 0.6,
+        "blur": 0.05
+      },
+      "macro_f1": 0.5908189142224357,
+      "per_label_f1": {
+        "dark": 0.625,
+        "bright": 0.5080831408775982,
+        "blur": 0.6393736017897091
+      },
+      "per_label_precision": {
+        "dark": 0.6310679611650486,
+        "bright": 0.45454545454545453,
+        "blur": 0.47569906790945404
+      },
+      "per_label_recall": {
+        "dark": 0.6190476190476191,
+        "bright": 0.5759162303664922,
+        "blur": 0.9747612551159618
+      }
+    },
+    "T4_temperature_scaled_then_validation_f1": {
+      "thresholds": {
+        "dark": 0.825,
+        "bright": 0.575,
+        "blur": 0.39999999999999997
+      },
+      "macro_f1": 0.6235273801186482,
+      "per_label_f1": {
+        "dark": 0.618925831202046,
+        "bright": 0.5046296296296297,
+        "blur": 0.7470266795242687
+      },
+      "per_label_precision": {
+        "dark": 0.6685082872928176,
+        "bright": 0.45228215767634855,
+        "blur": 0.7063829787234043
+      },
+      "per_label_recall": {
+        "dark": 0.5761904761904761,
+        "bright": 0.5706806282722513,
+        "blur": 0.7926330150068213
+      }
+    }
+  },
+  "T5_selective_on_stored_thresholds": {
+    "coverage": 0.9693078324225866,
+    "risk_among_decisions": 0.09809264305177112,
+    "abstention_rate": 0.030692167577413443
+  },
+  "note": "Every cutoff above was chosen on the official validation split or fixed in advance. The holdout was only scored."
+}

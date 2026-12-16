@@ -1,0 +1,131 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\title{SecondSight: confidence-aware assistive photography\\on VizWiz quality votes}
+\author{Maryam Ibaaichou}
+\date{16 December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+SecondSight speaks one sentence while the object is still in reach.
+The detector is a MobileNetV3-Small with three independent scores for darkness, excessive brightness, and blur, trained on VizWiz-QualityIssues.
+This upgrade did not replace that detector.
+It reproduced the saved holdout scores, compared spoken-advice policies on those scores, and compared decision thresholds chosen only on the validation split.
+The fine-tuned network's macro F1 on the 3{,}660-photo filename holdout is 0.626, matching the historical file.
+When blur and an exposure alert fire together, naming blur is supported by the two-of-five vote more often than naming the exposure flaw.
+That is a statement about annotations.
+No volunteer has compared the sentences, so the effect on the next photograph is not claimed.
+\end{abstract}
+
+\section{Question}
+The research question in the course proposal has two parts.
+Can the network detect the three flaws on a frozen holdout better than luminance and Laplacian rules?
+Does one specific sentence produce more usable first retakes than ``Please try taking the photo again'' when both conditions use that detector?
+The first part has a number.
+The second does not.
+
+\section{What was already true}
+The positive label is at least two votes out of five.
+The official test file has 8{,}000 names and no flaw votes.
+The reported holdout is 15 percent of official training filenames, chosen by a SHA-1 of the name before training.
+Validation chose the checkpoint and the thresholds, so a validation F1 would be optimistic.
+The historical thresholds stored with the fine-tuned weights are 0.900, 0.650, and 0.375.
+
+\section{Data}
+All 23{,}431 training images and all 7{,}750 validation images are on disk.
+No filename is shared by train and validation, and no filename is repeated inside either file.
+On the fit split of 19{,}771 images, blur is positive on 40.9 percent, darkness on 5.9 percent, and brightness on 5.3 percent.
+Dark and blur co-occur in 582 fit images, bright and blur in 676, and dark and bright in 103.
+On the official training file, 4{,}202 dark photographs, 4{,}082 bright photographs, and 12{,}280 blur photographs have between one and four votes.
+A hard label at two votes discards that margin.
+A soft target of votes divided by five keeps it, and it is not the probability of crossing two votes.
+Median resolution is 968 by 1{,}296.
+Accuracy is a weak headline: a detector that never says dark is still right on about 94 percent of the training images.
+
+\section{Reproduction}
+The saved checkpoints were scored again and not modified.
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+Method & Historical macro F1 & Rerun \\
+\midrule
+Pixel rules & 0.462 & 0.462 \\
+Frozen head, own validation thresholds & 0.582 & 0.582 \\
+Fine-tuned network & 0.626 & 0.626 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The frozen match requires thresholds fit to the frozen scores: 0.800, 0.775, and 0.450.
+Using the fine-tuned thresholds on the frozen scores yields 0.562.
+That is not a failed checkpoint.
+It is the wrong cutoff.
+
+Freezing \texttt{requires\_grad} does not freeze BatchNorm running statistics in train mode.
+A unit test shows the update, and \texttt{lock\_frozen\_batchnorm} stops it.
+The historical file was trained without the lock and was not retrained.
+
+\section{Thresholds}
+On the fine-tuned scores, a fixed cutoff of 0.5 has holdout macro F1 0.568.
+Dark recall rises to 0.729 and dark precision falls to 0.362.
+The stored F1 cutoffs remain the best macro F1 among the rules that were run (0.626).
+A precision floor of 0.50, then maximum recall, scores 0.591.
+Temperature scaling fit on validation (1.4, 1.4, 1.2) then F1 cutoffs scores 0.624, and it increases the dark calibration error from 0.081 to 0.102.
+Holdout ROC AUC is 0.924, 0.888, and 0.870 for dark, bright, and blur.
+Those ranking numbers do not make the sigmoid a calibrated probability.
+
+\section{Spoken policy}
+The app's exposure-first rule, on 3{,}660 holdout photos, speaks on 48.4 percent of them.
+Of the sentences that name a flaw, 66.9 percent name a flaw with at least two votes.
+Sixteen photographs per hundred receive an unsupported sentence.
+Among photographs the workers marked with one of the three flaws, 19.5 percent receive no warning.
+
+On the 263 photos where blur and an exposure score both clear their cutoffs:
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+ & Exposure-first supported & Blur-first supported \\
+\midrule
+Count & 145 & 196 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The paired counts are 37 only-exposure, 88 only-blur, 108 both, and 30 neither.
+The mean advantage of blur-first on this subset is 0.194, with a 5{,}000-draw bootstrap interval from 0.110 to 0.274.
+The exact McNemar \(p\)-value is \(5.8\times 10^{-6}\).
+Moving dark from 0.899 to 0.901, with blur at 0.380, switches the sentence from ``hold the camera steady'' to ``add light first.''
+
+\section{Distortions}
+On the first 40 holdout files, multiplying brightness by 0.45 raises the dark score by 0.272 on average.
+Multiplying by 1.8 raises the bright score by 0.218.
+A Gaussian blur of radius 3 raises the blur score by 0.243.
+No human label was attached to the distorted pixels.
+No external dataset was scored.
+
+\section{What was not done}
+ResNet-18, focal loss, hybrid features, three training seeds, a bootstrap of the detection F1, Grad-CAM, and the classroom pilot were not run.
+A short unweighted hard-versus-soft run finished under \texttt{research/checkpoints/}: one head epoch, two fine-tune epochs, seed 0, frozen BatchNorm locked.
+On the same 3{,}660 holdout photographs, with thresholds fit to each model's own validation scores, hard-label macro F1 is 0.642 and soft-label macro F1 is 0.647.
+The saved weights are the last epoch.
+That recipe is separate from the historical weighted 3+7 checkpoint, whose holdout macro F1 remains 0.626.
+No participant was recruited.
+The empty results table is \texttt{research/human\_study/results\_template.csv}.
+
+\section{Answer}
+The fine-tuned network, with validation-chosen F1 thresholds, detects the three flaws on this holdout better than the pixel rules, and the reproduction matches the saved file.
+The exposure-first sentence is not the policy that most often names a worker-supported flaw when blur and exposure both fire.
+Whether either sentence improves the next photograph is unmeasured.
+
+\section{References}
+The verified bibliography is \texttt{research/references.bib}.
+Mandal, Ghadiyaram, Gurari, and Bovik, IEEE Transactions on Image Processing, 2023, DOI 10.1109/TIP.2023.3282067, built LIVE-Meta VI-UGC and a prototype guidance system.
+Their images and their evaluation are not this holdout.
+Peterson et al., ICCV 2019, pages 9617--9626, trained on human label distributions for object classes.
+Geifman and El-Yaniv, NeurIPS 2017, studied abstention.
+Neither paper's published coverage or accuracy figure is a SecondSight result.
+\end{document}

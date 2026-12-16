@@ -2,11 +2,13 @@
 __pycache__/
 *.pyc
 .DS_Store
+.gradio/
 
 # VizWiz photographs and archives stay local. Do not redistribute them.
 data/zips/
 data/images/
 data/cache/
+experiments/figures/examples/
 
 results/errors/
 results/cache/

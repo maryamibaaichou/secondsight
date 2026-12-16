@@ -1,0 +1,26 @@
+[
+  {
+    "stage": "frozen",
+    "epoch": 1,
+    "train_loss": 0.7255609620446912,
+    "val_loss": 0.7132416553948642,
+    "val_macro_f1_at_0.5": 0.5020793556116278,
+    "trainable_parameters": 1539
+  },
+  {
+    "stage": "frozen",
+    "epoch": 2,
+    "train_loss": 0.6435860262333768,
+    "val_loss": 0.6572754099781131,
+    "val_macro_f1_at_0.5": 0.4704621548833989,
+    "trainable_parameters": 1539
+  },
+  {
+    "stage": "frozen",
+    "epoch": 3,
+    "train_loss": 0.6307541994697453,
+    "val_loss": 0.6546470952132111,
+    "val_macro_f1_at_0.5": 0.46151792584466717,
+    "trainable_parameters": 1539
+  }
+]

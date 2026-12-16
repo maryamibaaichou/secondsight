@@ -1,0 +1,154 @@
+{
+  "source": "research/predictions/finetuned_holdout.csv",
+  "images": 3660,
+  "policies": {
+    "P1_exposure_first": {
+      "images": 3660,
+      "advice_coverage": 0.48442622950819675,
+      "supported_advice_rate": 0.6689227298364354,
+      "unsupported_per_100": 16.038251366120218,
+      "missed_warning_rate": 0.1949569495694957,
+      "abstention_rate": 0.5155737704918033,
+      "per_instruction": {
+        "dark": {
+          "issued": 169,
+          "supported": 113,
+          "precision": 0.6686390532544378
+        },
+        "bright": {
+          "issued": 210,
+          "supported": 103,
+          "precision": 0.49047619047619045
+        },
+        "blur": {
+          "issued": 1394,
+          "supported": 970,
+          "precision": 0.6958393113342898
+        }
+      }
+    },
+    "P2_blur_first": {
+      "images": 3660,
+      "advice_coverage": 0.48442622950819675,
+      "supported_advice_rate": 0.697687535250987,
+      "unsupported_per_100": 14.6448087431694,
+      "missed_warning_rate": 0.1949569495694957,
+      "abstention_rate": 0.5155737704918033,
+      "per_instruction": {
+        "dark": {
+          "issued": 64,
+          "supported": 50,
+          "precision": 0.78125
+        },
+        "bright": {
+          "issued": 52,
+          "supported": 21,
+          "precision": 0.40384615384615385
+        },
+        "blur": {
+          "issued": 1657,
+          "supported": 1166,
+          "precision": 0.7036813518406759
+        }
+      }
+    },
+    "P3_highest_fired_score": {
+      "images": 3660,
+      "advice_coverage": 0.48442622950819675,
+      "supported_advice_rate": 0.6937394247038917,
+      "unsupported_per_100": 14.836065573770492,
+      "missed_warning_rate": 0.1949569495694957,
+      "abstention_rate": 0.5155737704918033,
+      "per_instruction": {
+        "dark": {
+          "issued": 151,
+          "supported": 107,
+          "precision": 0.7086092715231788
+        },
+        "bright": {
+          "issued": 152,
+          "supported": 84,
+          "precision": 0.5526315789473685
+        },
+        "blur": {
+          "issued": 1470,
+          "supported": 1039,
+          "precision": 0.7068027210884353
+        }
+      }
+    },
+    "P5_abstain_when_top_two_fired_scores_differ_by_under_0.05": {
+      "images": 3660,
+      "advice_coverage": 0.4628415300546448,
+      "supported_advice_rate": 0.6753246753246753,
+      "unsupported_per_100": 15.027322404371585,
+      "missed_warning_rate": 0.24169741697416974,
+      "abstention_rate": 0.5371584699453552,
+      "per_instruction": {
+        "dark": {
+          "issued": 144,
+          "supported": 102,
+          "precision": 0.7083333333333334
+        },
+        "bright": {
+          "issued": 156,
+          "supported": 72,
+          "precision": 0.46153846153846156
+        },
+        "blur": {
+          "issued": 1394,
+          "supported": 970,
+          "precision": 0.6958393113342898
+        }
+      }
+    }
+  },
+  "exposure_versus_blur_when_both_fire": {
+    "simultaneous_alerts": 263,
+    "only_exposure_supported": 37,
+    "only_blur_supported": 88,
+    "both_supported": 108,
+    "neither_supported": 30,
+    "exposure_first_supported": 145,
+    "blur_first_supported": 196,
+    "paired_difference_blur_minus_exposure": {
+      "n": 263,
+      "mean": 0.19391634980988592,
+      "low": 0.11026615969581749,
+      "high": 0.2737642585551331
+    },
+    "mcnemar": {
+      "exposure_only_correct": 37,
+      "blur_only_correct": 88,
+      "exact_two_sided_p": 5.833040213469514e-06
+    }
+  },
+  "boundary_examples": {
+    "A": {
+      "scores": {
+        "dark": 0.899,
+        "bright": 0.01,
+        "blur": 0.38
+      },
+      "fired": [
+        "blur"
+      ],
+      "prompt_id": "blur",
+      "sentence": "The picture looks blurry. Pause and hold the camera steady."
+    },
+    "B": {
+      "scores": {
+        "dark": 0.901,
+        "bright": 0.01,
+        "blur": 0.38
+      },
+      "fired": [
+        "blur",
+        "dark"
+      ],
+      "prompt_id": "dark_and_blur",
+      "sentence": "Try adding light first, then take another photo."
+    }
+  },
+  "note": "Supported means at least two annotators marked the spoken issue. It does not mean the next photograph improved."
+}

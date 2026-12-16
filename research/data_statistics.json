@@ -1,0 +1,282 @@
+{
+  "annotators_per_flaw_count": 5,
+  "positive_rule": "at least 2 of 5",
+  "official_test_records": 8000,
+  "official_test_has_flaw_votes": false,
+  "filename_overlap_train_val": 0,
+  "duplicate_train_filenames": 0,
+  "duplicate_val_filenames": 0,
+  "splits": [
+    {
+      "split": "official_train",
+      "records": 23431,
+      "images_on_disk": 23431,
+      "missing_images": 0,
+      "positive_counts": {
+        "dark": 1367,
+        "bright": 1248,
+        "blur": 9552
+      },
+      "positive_rate": {
+        "dark": 0.05834151337971064,
+        "bright": 0.053262771541974306,
+        "blur": 0.40766505910972645
+      },
+      "vote_histogram": {
+        "dark": {
+          "0": 19100,
+          "1": 2964,
+          "2": 704,
+          "3": 298,
+          "4": 236,
+          "5": 129
+        },
+        "bright": {
+          "0": 19280,
+          "1": 2903,
+          "2": 721,
+          "3": 295,
+          "4": 163,
+          "5": 69
+        },
+        "blur": {
+          "0": 9248,
+          "1": 4631,
+          "2": 2856,
+          "3": 2452,
+          "4": 2341,
+          "5": 1903
+        }
+      },
+      "disagreement_1_to_4_votes": {
+        "dark": 4202,
+        "bright": 4082,
+        "blur": 12280
+      },
+      "cooccurrence_binary_two_of_five": {
+        "none_of_three": 12793,
+        "two_or_more": 1446,
+        "all_three": 83,
+        "dark_and_blur": 691,
+        "bright_and_blur": 803,
+        "dark_and_bright": 118
+      }
+    },
+    {
+      "split": "fit",
+      "records": 19771,
+      "images_on_disk": 19771,
+      "missing_images": 0,
+      "positive_counts": {
+        "dark": 1157,
+        "bright": 1057,
+        "blur": 8086
+      },
+      "positive_rate": {
+        "dark": 0.05852005462546153,
+        "bright": 0.05346214152040868,
+        "blur": 0.4089828536745739
+      },
+      "vote_histogram": {
+        "dark": {
+          "0": 16097,
+          "1": 2517,
+          "2": 597,
+          "3": 254,
+          "4": 190,
+          "5": 116
+        },
+        "bright": {
+          "0": 16240,
+          "1": 2474,
+          "2": 610,
+          "3": 255,
+          "4": 139,
+          "5": 53
+        },
+        "blur": {
+          "0": 7773,
+          "1": 3912,
+          "2": 2410,
+          "3": 2066,
+          "4": 1988,
+          "5": 1622
+        }
+      },
+      "disagreement_1_to_4_votes": {
+        "dark": 3558,
+        "bright": 3478,
+        "blur": 10376
+      },
+      "cooccurrence_binary_two_of_five": {
+        "none_of_three": 10759,
+        "two_or_more": 1215,
+        "all_three": 73,
+        "dark_and_blur": 582,
+        "bright_and_blur": 676,
+        "dark_and_bright": 103
+      }
+    },
+    {
+      "split": "historical_holdout",
+      "records": 3660,
+      "images_on_disk": 3660,
+      "missing_images": 0,
+      "positive_counts": {
+        "dark": 210,
+        "bright": 191,
+        "blur": 1466
+      },
+      "positive_rate": {
+        "dark": 0.05737704918032787,
+        "bright": 0.05218579234972678,
+        "blur": 0.4005464480874317
+      },
+      "vote_histogram": {
+        "dark": {
+          "0": 3003,
+          "1": 447,
+          "2": 107,
+          "3": 44,
+          "4": 46,
+          "5": 13
+        },
+        "bright": {
+          "0": 3040,
+          "1": 429,
+          "2": 111,
+          "3": 40,
+          "4": 24,
+          "5": 16
+        },
+        "blur": {
+          "0": 1475,
+          "1": 719,
+          "2": 446,
+          "3": 386,
+          "4": 353,
+          "5": 281
+        }
+      },
+      "disagreement_1_to_4_votes": {
+        "dark": 644,
+        "bright": 604,
+        "blur": 1904
+      },
+      "cooccurrence_binary_two_of_five": {
+        "none_of_three": 2034,
+        "two_or_more": 231,
+        "all_three": 10,
+        "dark_and_blur": 109,
+        "bright_and_blur": 127,
+        "dark_and_bright": 15
+      }
+    },
+    {
+      "split": "official_val",
+      "records": 7750,
+      "images_on_disk": 7750,
+      "missing_images": 0,
+      "positive_counts": {
+        "dark": 476,
+        "bright": 476,
+        "blur": 3279
+      },
+      "positive_rate": {
+        "dark": 0.06141935483870968,
+        "bright": 0.06141935483870968,
+        "blur": 0.4230967741935484
+      },
+      "vote_histogram": {
+        "dark": {
+          "0": 6206,
+          "1": 1068,
+          "2": 257,
+          "3": 91,
+          "4": 91,
+          "5": 37
+        },
+        "bright": {
+          "0": 6258,
+          "1": 1016,
+          "2": 276,
+          "3": 122,
+          "4": 51,
+          "5": 27
+        },
+        "blur": {
+          "0": 3048,
+          "1": 1423,
+          "2": 961,
+          "3": 821,
+          "4": 809,
+          "5": 688
+        }
+      },
+      "disagreement_1_to_4_votes": {
+        "dark": 1507,
+        "bright": 1465,
+        "blur": 4014
+      },
+      "cooccurrence_binary_two_of_five": {
+        "none_of_three": 4098,
+        "two_or_more": 543,
+        "all_three": 36,
+        "dark_and_blur": 252,
+        "bright_and_blur": 313,
+        "dark_and_bright": 50
+      }
+    }
+  ],
+  "resolutions": {
+    "official_train": {
+      "measured": 23431,
+      "width_min": 10,
+      "width_median": 968,
+      "width_max": 2592,
+      "height_min": 13,
+      "height_median": 1296,
+      "height_max": 1936,
+      "aspect_min": 0.4507042253521127,
+      "aspect_median": 0.75,
+      "aspect_max": 9.016949152542374
+    },
+    "fit": {
+      "measured": 19771,
+      "width_min": 10,
+      "width_median": 968,
+      "width_max": 2592,
+      "height_min": 13,
+      "height_median": 1296,
+      "height_max": 1936,
+      "aspect_min": 0.4507042253521127,
+      "aspect_median": 0.75,
+      "aspect_max": 9.016949152542374
+    },
+    "historical_holdout": {
+      "measured": 3660,
+      "width_min": 61,
+      "width_median": 968,
+      "width_max": 2592,
+      "height_min": 29,
+      "height_median": 1296,
+      "height_max": 1936,
+      "aspect_min": 0.5625,
+      "aspect_median": 0.75,
+      "aspect_max": 5.172413793103448
+    },
+    "official_val": {
+      "measured": 7750,
+      "width_min": 23,
+      "width_median": 968,
+      "width_max": 3264,
+      "height_min": 25,
+      "height_median": 1296,
+      "height_max": 2448,
+      "aspect_min": 0.18226600985221675,
+      "aspect_median": 0.75,
+      "aspect_max": 5.172413793103448
+    }
+  },
+  "note": "The historical holdout is 15 percent of official training filenames, chosen by SHA-1 before training. It is not an untouched official test set. Official test.json has filenames and no flaw votes."
+}

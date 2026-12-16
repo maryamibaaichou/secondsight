@@ -1,0 +1,2 @@
+comparison,n,statistic,low,high,p_value,note
+blur_minus_exposure_support_when_both_fire,263,0.193916,0.110266,0.273764,5.83e-6,paired bootstrap 95 percent interval and exact McNemar; annotation support not retake success

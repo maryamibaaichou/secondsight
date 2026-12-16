@@ -1,0 +1,119 @@
+{
+  "budget": "1 head epoch then 2 fine-tune epochs, seed 0, unweighted BCEWithLogitsLoss, frozen BatchNorm locked",
+  "not_a_replacement_of": "checkpoints/secondsight.pt holdout macro F1 0.626",
+  "device": "mps",
+  "models": {
+    "hard": {
+      "checkpoint": "research/checkpoints/hard_seed0.pt",
+      "thresholds_from": "validation F1, this model's scores only",
+      "thresholds": {
+        "dark": 0.37499999999999994,
+        "bright": 0.22499999999999998,
+        "blur": 0.37499999999999994
+      },
+      "validation": {
+        "per_label": {
+          "dark": {
+            "precision": 0.7033639143730887,
+            "recall": 0.4831932773109244,
+            "f1": 0.572851805728518,
+            "support": 476
+          },
+          "bright": {
+            "precision": 0.5990566037735849,
+            "recall": 0.5336134453781513,
+            "f1": 0.5644444444444444,
+            "support": 476
+          },
+          "blur": {
+            "precision": 0.7526270945754047,
+            "recall": 0.8081732235437633,
+            "f1": 0.7794117647058824,
+            "support": 3279
+          }
+        },
+        "macro_f1": 0.6389026716262816
+      },
+      "holdout": {
+        "per_label": {
+          "dark": {
+            "precision": 0.7635135135135135,
+            "recall": 0.5380952380952381,
+            "f1": 0.6312849162011173,
+            "support": 210
+          },
+          "bright": {
+            "precision": 0.5282051282051282,
+            "recall": 0.5392670157068062,
+            "f1": 0.533678756476684,
+            "support": 191
+          },
+          "blur": {
+            "precision": 0.7185410334346505,
+            "recall": 0.8062755798090041,
+            "f1": 0.759884281581485,
+            "support": 1466
+          }
+        },
+        "macro_f1": 0.6416159847530954
+      },
+      "holdout_images": 3660
+    },
+    "soft": {
+      "checkpoint": "research/checkpoints/soft_seed0.pt",
+      "thresholds_from": "validation F1, this model's scores only",
+      "thresholds": {
+        "dark": 0.25,
+        "bright": 0.175,
+        "blur": 0.27499999999999997
+      },
+      "validation": {
+        "per_label": {
+          "dark": {
+            "precision": 0.6621983914209115,
+            "recall": 0.5189075630252101,
+            "f1": 0.5818610129564193,
+            "support": 476
+          },
+          "bright": {
+            "precision": 0.5945330296127562,
+            "recall": 0.5483193277310925,
+            "f1": 0.5704918032786885,
+            "support": 476
+          },
+          "blur": {
+            "precision": 0.7536475869809203,
+            "recall": 0.8191521805428484,
+            "f1": 0.7850358030103756,
+            "support": 3279
+          }
+        },
+        "macro_f1": 0.6457962064151612
+      },
+      "holdout": {
+        "per_label": {
+          "dark": {
+            "precision": 0.7349397590361446,
+            "recall": 0.580952380952381,
+            "f1": 0.648936170212766,
+            "support": 210
+          },
+          "bright": {
+            "precision": 0.5099009900990099,
+            "recall": 0.5392670157068062,
+            "f1": 0.5241730279898219,
+            "support": 191
+          },
+          "blur": {
+            "precision": 0.7253478523895946,
+            "recall": 0.8178717598908595,
+            "f1": 0.7688361654376402,
+            "support": 1466
+          }
+        },
+        "macro_f1": 0.6473151212134094
+      },
+      "holdout_images": 3660
+    }
+  }
+}
