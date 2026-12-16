@@ -1,4 +1,4 @@
-"""Local camera assistant. Photos stay in this process unless you save them yourself."""
+"""Local camera assistant. The trained network is loaded once. Photos stay in memory."""
 
 from __future__ import annotations
 
@@ -11,21 +11,10 @@ import gradio as gr
 import numpy as np
 from PIL import Image
 
-from secondsight.baseline import load_thresholds, scores_from_features
-from secondsight.preprocess import baseline_features
 from secondsight.prompts import GENERIC_PROMPT, choose_prompt
 
 ROOT = Path(__file__).resolve().parent
 CHECKPOINT = ROOT / "checkpoints" / "secondsight.pt"
-BASELINE_PATH = ROOT / "results" / "baseline_thresholds.json"
-def _ffmpeg() -> str:
-    found = shutil.which("ffmpeg")
-    if found:
-        return found
-    fallback = Path("/opt/homebrew/bin/ffmpeg")
-    if fallback.exists():
-        return str(fallback)
-    raise FileNotFoundError("ffmpeg is not installed")
 
 SPEAK_JS = """
 (text, enabled) => {
@@ -37,42 +26,99 @@ SPEAK_JS = """
 }
 """
 
-
-def _neural_scores(image: Image.Image) -> tuple[dict[str, float], dict[str, float]] | None:
-    if not CHECKPOINT.exists():
-        return None
-    import torch
-
-    from secondsight.model import load_checkpoint
-    from secondsight.preprocess import imagenet_tensor
-
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-    model, checkpoint = load_checkpoint(CHECKPOINT, device)
-    batch = imagenet_tensor(image).unsqueeze(0).to(device)
-    with torch.no_grad():
-        probabilities = torch.sigmoid(model(batch))[0].detach().cpu().numpy()
-    labels = checkpoint.get("labels", ["dark", "bright", "blur"])
-    scores = {label: float(probabilities[index]) for index, label in enumerate(labels)}
-    thresholds = {label: float(checkpoint["thresholds"][label]) for label in scores}
-    return scores, thresholds
+WHY = {
+    "dark": "Darkness is the only label at or above its threshold, so the dark sentence is used.",
+    "bright": "Brightness is the only label at or above its threshold, so the bright sentence is used.",
+    "blur": "Blur is the only label at or above its threshold, so the blur sentence is used.",
+    "dark_and_blur": "Dark and blur are both at or above their thresholds. Exposure is spoken first.",
+    "bright_and_blur": "Bright and blur are both at or above their thresholds. Exposure is spoken first.",
+    "uncertain": "Nothing reached its threshold, and one score is within 0.10 below it, so the sentence stays unsure.",
+    "none": "No label reached its threshold, so the clear-photo sentence is used.",
+}
 
 
-def analyze(image, condition):
+class TrainedDetector:
+    """The fine-tuned MobileNetV3-Small checkpoint. There is no stand-in model."""
+
+    def __init__(self, model, checkpoint, device):
+        self.model = model
+        self.checkpoint = checkpoint
+        self.device = device
+        self.labels = [str(label) for label in checkpoint["labels"]]
+        self.thresholds = {label: float(checkpoint["thresholds"][label]) for label in self.labels}
+        stage = str(checkpoint.get("stage", "finetuned"))
+        self.model_line = (
+            f"MobileNetV3-Small, {stage} on VizWiz. "
+            "Three sigmoids. Thresholds were chosen on the validation split, not on this photo."
+        )
+
+    @classmethod
+    def open(cls, path: Path) -> "TrainedDetector":
+        import torch
+
+        from secondsight.model import load_checkpoint
+
+        device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        model, checkpoint = load_checkpoint(path, device)
+        return cls(model, checkpoint, device)
+
+    def scores_for(self, photo: Image.Image) -> dict[str, float]:
+        import torch
+
+        from secondsight.preprocess import imagenet_tensor
+
+        batch = imagenet_tensor(photo).unsqueeze(0).to(self.device)
+        with torch.no_grad():
+            probabilities = torch.sigmoid(self.model(batch))[0].detach().cpu().numpy()
+        return {label: float(probabilities[index]) for index, label in enumerate(self.labels)}
+
+
+def _ffmpeg() -> str:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    fallback = Path("/opt/homebrew/bin/ffmpeg")
+    if fallback.exists():
+        return str(fallback)
+    raise FileNotFoundError("ffmpeg is not installed")
+
+
+def _as_photo(image) -> Image.Image | None:
     if image is None:
-        return "", {}, "no photo yet", ""
-    photo = Image.fromarray(image).convert("RGB") if isinstance(image, np.ndarray) else image.convert("RGB")
-    neural = _neural_scores(photo)
-    if neural is not None:
-        scores, thresholds = neural
-        source = "MobileNetV3-Small"
+        return None
+    if isinstance(image, np.ndarray):
+        return Image.fromarray(image).convert("RGB")
+    return image.convert("RGB")
+
+
+def _meter(score: float, threshold: float) -> str:
+    state = "speaks" if score >= threshold else "quiet"
+    return f"{score:.3f}    threshold {threshold:.3f}    {state}"
+
+
+def _read(detector: TrainedDetector, image, condition: str):
+    photo = _as_photo(image)
+    if photo is None:
+        return "", "Take a photo, or drop a real photograph here.", "", "", "", detector.model_line
+    scores = detector.scores_for(photo)
+    prompt_id, specific = choose_prompt(scores, detector.thresholds)
+    if condition == "Generic retake":
+        spoken = GENERIC_PROMPT
+        why = (
+            "These scores are from the trained network. "
+            "This condition ignores them and always uses the generic sentence."
+        )
     else:
-        thresholds = {"dark": 1.0, "bright": 1.0, "blur": 1.0}
-        scores = scores_from_features(baseline_features(photo), load_thresholds(BASELINE_PATH))
-        source = "brightness and sharpness rules"
-    _prompt_id, specific = choose_prompt(scores, thresholds)
-    spoken = specific if condition == "Specific instruction" else GENERIC_PROMPT
-    shown = {label: round(value, 3) for label, value in scores.items()}
-    return spoken, shown, source, spoken
+        spoken = specific
+        why = WHY[prompt_id]
+    return (
+        spoken,
+        why,
+        _meter(scores["dark"], detector.thresholds["dark"]),
+        _meter(scores["bright"], detector.thresholds["bright"]),
+        _meter(scores["blur"], detector.thresholds["blur"]),
+        detector.model_line,
+    )
 
 
 def capture_from_mac():
@@ -119,59 +165,95 @@ def keep_photo(image):
     return "Kept this photo in the session. It was not written to disk."
 
 
-def build() -> gr.Blocks:
+def build(detector: TrainedDetector) -> gr.Blocks:
+    dark_t = detector.thresholds["dark"]
+    bright_t = detector.thresholds["bright"]
+    blur_t = detector.thresholds["blur"]
+    css = """
+    #sentence textarea {
+        font-size: 1.35rem;
+        font-weight: 650;
+        line-height: 1.45;
+    }
+    """
+    theme = gr.themes.Soft(primary_hue="purple", neutral_hue="slate")
     with gr.Blocks(title="SecondSight") as demo:
         gr.Markdown(
-            """# SecondSight
-            One spoken suggestion while the object is still in reach.
-            **Take a photo** uses this Mac’s camera. The picture stays in this session.
-            A sharp photo of the wrong side can still pass, because the detector does not
-            know what you meant to photograph.
-            Turn speech off if a screen reader is already reading the text box.
+            f"""# SecondSight
+            One spoken suggestion while the object is still in reach. You keep the decision.
+
+            This page runs the **fine-tuned MobileNetV3-Small** trained on VizWiz.
+            A flaw was learned only when at least two of five workers marked it.
+            A label speaks when its score reaches the validation threshold:
+            dark **{dark_t:.3f}**, bright **{bright_t:.3f}**, blur **{blur_t:.3f}**.
             """
         )
-        take = gr.Button("Take a photo", variant="primary")
         with gr.Row():
-            image = gr.Image(
-                type="numpy",
-                label="Photo",
-                sources=["webcam", "upload", "clipboard"],
-                format="png",
-                webcam_options=gr.WebcamOptions(mirror=False),
-            )
-            with gr.Column():
+            with gr.Column(scale=5):
+                take = gr.Button("Take a photo", variant="primary", size="lg")
+                image = gr.Image(
+                    type="numpy",
+                    label="Photograph",
+                    sources=["upload", "clipboard"],
+                    format="png",
+                    height=420,
+                )
+                status = gr.Textbox(
+                    label="Camera",
+                    value="Take a photo uses this Mac’s camera. Or drop a photograph you already have.",
+                    interactive=False,
+                    lines=2,
+                )
+            with gr.Column(scale=6):
+                prompt = gr.Textbox(label="Say this", lines=3, elem_id="sentence")
+                why = gr.Textbox(label="Why", lines=3)
+                with gr.Row():
+                    dark = gr.Textbox(label="Dark")
+                    bright = gr.Textbox(label="Bright")
+                    blur = gr.Textbox(label="Blur")
+                model_line = gr.Textbox(label="Model", value=detector.model_line, interactive=False)
                 condition = gr.Radio(
                     ["Specific instruction", "Generic retake"],
                     value="Specific instruction",
-                    label="Wording. The detector stays the same.",
+                    label="Experiment. The detector stays the same. Only the sentence changes.",
                 )
-                prompt = gr.Textbox(label="What you would hear", lines=3)
-                scores = gr.JSON(label="Scores")
-                source = gr.Textbox(label="Detector")
-                status = gr.Textbox(label="Session", interactive=False)
                 speak = gr.Checkbox(value=True, label="Speak the suggestion")
                 with gr.Row():
                     replay = gr.Button("Replay")
                     keep = gr.Button("Keep photo")
                     retake = gr.Button("Retake")
-        check = gr.Button("Check this photo")
-        outputs = [prompt, scores, source, prompt]
+        gr.Markdown(
+            "A sharp photo of the wrong side can still pass. "
+            "The network does not check framing, what the object is, or whether text is readable. "
+            "Turn speech off if a screen reader is already reading the page."
+        )
+
+        reading = [prompt, why, dark, bright, blur, model_line]
+
+        def take_photo(wording):
+            photo, camera = capture_from_mac()
+            if not isinstance(photo, np.ndarray):
+                return (gr.skip(), camera, gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip())
+            return (photo, camera, *_read(detector, photo, wording))
+
+        def read_existing(photo, wording):
+            if photo is None:
+                return ("", "Take a photo, or drop a real photograph here.", "", "", "", detector.model_line)
+            return _read(detector, photo, wording)
 
         def announce(event):
             return event.then(fn=None, inputs=[prompt, speak], js=SPEAK_JS)
 
-        take.click(capture_from_mac, outputs=[image, status])
-        announce(check.click(analyze, inputs=[image, condition], outputs=outputs))
-        announce(image.change(analyze, inputs=[image, condition], outputs=outputs))
-        announce(condition.change(analyze, inputs=[image, condition], outputs=outputs))
+        announce(take.click(take_photo, inputs=[condition], outputs=[image, status, *reading]))
+        announce(image.upload(read_existing, inputs=[image, condition], outputs=reading))
+        announce(condition.change(read_existing, inputs=[image, condition], outputs=reading))
         replay.click(fn=None, inputs=[prompt, speak], js=SPEAK_JS)
         keep.click(keep_photo, inputs=image, outputs=status)
-        retake.click(lambda: None, outputs=image)
-        gr.Markdown(
-            f"The generic condition says only: “{GENERIC_PROMPT}” "
-            "Scores stay on screen either way."
+        retake.click(
+            lambda: (None, "Ready for another photo.", "", "", "", "", "", detector.model_line),
+            outputs=[image, status, *reading],
         )
-    return demo
+    return demo, theme, css
 
 
 def _keep_local_traffic_off_the_proxy() -> None:
@@ -185,6 +267,14 @@ def _keep_local_traffic_off_the_proxy() -> None:
         os.environ[key] = ",".join(parts)
 
 
-if __name__ == "__main__":
+def main() -> None:
     _keep_local_traffic_off_the_proxy()
-    build().launch()
+    if not CHECKPOINT.exists():
+        raise SystemExit(f"Trained checkpoint not found: {CHECKPOINT}")
+    detector = TrainedDetector.open(CHECKPOINT)
+    demo, theme, css = build(detector)
+    demo.launch(theme=theme, css=css)
+
+
+if __name__ == "__main__":
+    main()

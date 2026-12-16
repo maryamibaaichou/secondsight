@@ -1,209 +1,480 @@
-\documentclass[aspectratio=169]{beamer}
+\documentclass[aspectratio=169,11pt]{beamer}
 
 \usetheme{default}
-\usecolortheme{seahorse}
+\usecolortheme{default}
 \setbeamertemplate{navigation symbols}{}
-\setbeamertemplate{footline}[frame number]
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{frametitle}{fg=white,bg=black}
+\setbeamercolor{title}{fg=white,bg=black}
+\setbeamercolor{structure}{fg=black}
+\setbeamercolor{section in head/foot}{fg=white,bg=black}
+\setbeamercolor{framenumber in head/foot}{fg=white,bg=black}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=3.4ex,dp=1.4ex,leftskip=1em]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}%
+}
+\setbeamertemplate{footline}{%
+  \leavevmode
+  \hbox{%
+    \begin{beamercolorbox}[wd=.72\paperwidth,ht=2.6ex,dp=1.1ex,leftskip=1em]{section in head/foot}%
+      \usebeamerfont{section in head/foot}\insertsectionhead
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.28\paperwidth,ht=2.6ex,dp=1.1ex,rightskip=1em]{framenumber in head/foot}%
+      \hfill\insertframenumber\,/\,\inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{--}
 
 \title{SecondSight}
-\subtitle{Spoken camera guidance for dark, bright, and blurry photographs}
+\subtitle{One spoken suggestion, while the object is still in reach}
 \author{Maryam Ibaaichou}
-\date{14 December 2026}
+\date{16 December 2026}
+\institute{Deep Learning}
 
 \begin{document}
 
+\section{SecondSight}
+
 \begin{frame}
 \titlepage
-\note{Open on the title. Tell the room the talk has two questions. Can a small network detect darkness, brightness, and blur on photographs taken by blind people? If it can, does the sentence it speaks change the next photograph? The second question has a protocol and no participants yet. Say that in the first minute so the ending is not a surprise.}
+\note{0:00. Stand on the title for about a minute. Say the product in one line: the camera speaks once, while the object is still in the hand, and the photographer keeps the decision. Name the two questions you will actually answer, and the one you will not. The detector has a holdout number. The value of the specific sentence does not, because the pilot has not been run. Say that now so the ending is not a surprise. Leave the last five minutes for questions.}
 \end{frame}
 
-\begin{frame}{Can you read the code?}
-\begin{center}
-{\Large Fictional label \texttt{K7MQ}}
-\end{center}
+\begin{frame}{Three reels, one speaker}
+\begin{itemize}
+\item Reel I, about 13 minutes. The late reply, the papers, the question, the data, and the freeze.
+\item Reel II, about 14 minutes. The network, the sentence rule, the baseline, the thresholds.
+\item Reel III, about 13 minutes. The holdout, two named mistakes, the limits, the claim.
+\end{itemize}
 \vspace{0.6em}
-The opening photograph is a dim copy of that label.\\
-What would you tell the photographer to do?
-\note{Show samples/dark.jpg, or the live app, before this slide if the room can see it. Ask one person what they would say. Most people will say ``add light'' or ``move the lamp.'' Write their verb down. The rest of the talk asks whether a model can produce one verb like that, and whether hearing that verb beats hearing ``please try again.'' The code K7MQ is fictional. It is not a VizWiz photograph.}
+Questions fill the last five minutes.
+\note{0:01. This is the map Rafi's talk used: problem, then the inside of the model, then evidence that was sealed before it was opened. You are one speaker, so you walk all three. Do not introduce teammates. Point at the clock once: thirteen, fourteen, thirteen, then questions. If Reel I runs long, cut the paper slide down to Brady, Chiu, and EasySnap, and keep the freeze slide.}
 \end{frame}
 
-\begin{frame}{The reply arrives too late}
-A student photographs a box so a friend can read the label.\\
-The friend answers, ``It's too dark. Can you take another one?''\\
-The box is already back in the cupboard.
-\note{This is the scene in the proposal. Pause on the cupboard. The product has to speak while the object is still in reach. Remote visual question answering, including the original VizWiz service, answers a different and still useful problem: a person who cannot see the picture needs someone, or a model, to describe it. SecondSight is the step before the picture is sent.}
+\begin{frame}{Roadmap, 45 minutes}
+\begin{tabular}{lll}
+0--13 min & Reel I & Problem, papers, question, splits. \\
+13--27 min & Reel II & Network, loss, baseline, thresholds. \\
+27--40 min & Reel III & Holdout table, errors, limits. \\
+40--45 min & & Questions. \\
+\end{tabular}
+\note{0:02. Read the four lines and sit down into the story. Do not preview the F1 numbers yet. The audience should meet the cupboard before they meet 0.626.}
 \end{frame}
 
-\begin{frame}{One question}
-Does a specific spoken instruction lead to more usable first retakes than ``Please try taking the photo again,'' when both conditions use the same detector?
-\note{Read the question aloud. Stress ``the same detector.'' EasySnap and the assisted-aiming studies changed the camera behavior and the sound together. If the photos improve, you cannot tell whether the sentence did the work. Our comparison changes only the sentence. Also say what ``usable'' will mean: an independent person can transcribe a fictional four-character label from the retake.}
+\section{Reel I. The problem and the data}
+
+\begin{frame}{The assumption a late answer makes}
+A photographer takes the picture in order to learn something from it.\\
+The useful reply can arrive after the object has been put away.
+\vspace{0.8em}
+
+The box is already back in the cupboard when someone says the picture was too dark.
+\note{0:03. This is the opening scene from the proposal. Pause after ``cupboard.'' Bigham and colleagues built VizWiz so a person could send a photograph and a spoken question to a remote helper. That service answers a real need. It answers a different moment from this one. SecondSight has to speak before the photograph is sent.}
+\end{frame}
+
+\begin{frame}{Why the late reply is the costly one}
+\begin{itemize}
+\item The object is no longer in reach, so the suggested retake cannot be taken.
+\item A confident ``this looks fine'' has the same shape: the photographer keeps a picture the workers would have marked.
+\item The dangerous case is not a low score. It is a wrong score treated as a decision.
+\end{itemize}
+\note{0:05. Do not invent a safety story about robots. Stay with the photograph. A miss lets a dark, bright, or blurry picture through. A false alarm costs one extra shot while the object is still there. Say which one you think is worse, then say the holdout will show one of each by filename. You are not claiming the model knows the user's goal.}
+\end{frame}
+
+\begin{frame}{Why this project}
+\begin{enumerate}
+\item Brady, Morris, Zhong, White, and Bigham, CHI 2013. 5,329 blind VizWiz users asked 40,748 questions in a year. The photographs are tied to everyday tasks.
+\item Bigham and colleagues, UIST 2010. The picture and the question go to another person. The answer can come back late.
+\item Chiu, Zhao, and Gurari, CVPR 2020. Many of those pictures contain specific flaws, and the flaws change what an answer can say.
+\item Jayant, Ji, White, and Bigham, ASSETS 2011, EasySnap. Audio feedback during the shot. Sighted raters preferred it in 58 percent of pairs. The camera and the words changed together.
+\item V\'azquez and Steinfeld, TOCHI 2014. Spoken aiming, a tone, or silence. Their guidance included direction.
+\end{enumerate}
+\note{0:07. Spend about four minutes here, one paper at a time, and stop. Do not add papers you have not read into the report. The 58 percent is Jayant and colleagues' pairwise result, not ours. The 5,329 and 40,748 are Brady and colleagues. The move to make aloud: EasySnap cannot tell you whether the sentence did the work, because the camera changed too. V\'azquez and Steinfeld studied ``which way to aim.'' We do not. We have no target.}
+\end{frame}
+
+\begin{frame}{The problem in thirty seconds}
+The picture is too dark.\\
+By then, the box is already back in the cupboard.
+\vspace{1em}
+
+What should the camera have said while the box was still on the desk?
+\note{0:11. This is the short beat in Reel I. Ask one person in the room what they would say. Most people say ``add light.'' Write that verb where you can see it. The rest of the talk asks whether a model can produce one verb like that, and whether hearing it beats hearing ``please try again.'' Do not show a VizWiz face. If you open the app, use a photo you just took, or say you are not redistributing the dataset.}
+\end{frame}
+
+\begin{frame}{What we asked}
+\begin{enumerate}
+\item Can a small network detect darkness, excessive brightness, and blur on a frozen holdout, against a brightness and sharpness rule that sees the same photographs?
+\item Does one specific spoken instruction produce more usable first retakes than ``Please try taking the photo again,'' when both conditions use that same detector?
+\end{enumerate}
+\vspace{0.5em}
+Question 1 has a number. Question 2 has a protocol and no volunteers.
+\note{0:12. Read both questions. Stress ``the same detector'' in the second. ``Usable'' means an independent person can transcribe a fictional four-character label from the first retake. That transcription has not happened. If you only have time for one sentence, say question 2 is still open.}
+\end{frame}
+
+\begin{frame}{The decision, in one rule}
+For every photograph, three scores and three fixed thresholds.
+\vspace{0.5em}
+
+A label speaks when its score reaches its threshold.\\
+If dark and blur both speak, the sentence asks for light first.\\
+If bright and blur both speak, the sentence asks to leave direct light first.\\
+If dark and bright both speak, the higher score is kept.\\
+If nothing speaks, and one score sits within 0.10 below its threshold, the sentence says the model is unsure.
+\note{0:14. This is the formal rule, the way Rafi put the open-set rule on one slide. Walk it top to bottom. Exposure before blur is a design choice, not a claim that the network knows the cause of the blur. The bright-and-blur sentence is the parallel of the dark-and-blur sentence in the proposal. The proposal did not write that line. Say so. The 0.10 band and the higher-score tie are also documented design choices.}
 \end{frame}
 
 \begin{frame}{What the photographer hears}
 \begin{tabular}{ll}
-Too dark & Try adding light. \\
-Too bright & Move away from direct light. \\
-Blur & Pause and hold the camera steady. \\
-Dark and blurry & Add light first, then take another photo. \\
+Too dark & The picture looks dark. Try adding light. \\
+Too bright & The picture looks too bright. Try moving away from direct light. \\
+Blur & The picture looks blurry. Pause and hold the camera steady. \\
+Dark and blurry & Try adding light first, then take another photo. \\
+None of the three & You can keep the photo or try again. \\
+Unsure & You can keep it or retake it. \\
+Generic condition & Please try taking the photo again. \\
 \end{tabular}
-\vspace{0.8em}
+\vspace{0.4em}
 One sentence. The photographer keeps the decision.
-\note{Read one full sentence, the dark one: ``The picture looks dark. Try adding light.'' Then say the others are the same shape. Exposure is spoken before blur. That is a design choice we would test, because the model does not know why the picture is blurry. If someone asks about ``move left,'' the answer is on the next slide.}
+\note{0:16. Read the dark sentence in full, then say the others have the same shape: name the problem, name one action. The generic line is the control. The scores do not change when you switch the radio in the app. Only the sentence changes. That is the whole of question 2's apparatus.}
 \end{frame}
 
 \begin{frame}{Where the assistant stops}
-A sharp photo can show the wrong side of the box.\\
-The first version does not check framing, the object's identity, or whether the text is readable.
-\note{Show samples/wrong\_side.jpg if you can. It is sharp, evenly lit, and has no code. A quality model should let it through. That is a success for the detector and a failure for the user's task. Say this out loud. It is the main limitation, and it belongs in the middle of the talk, not only at the end. Directional aiming would need a target. V\'azquez and Steinfeld studied that problem. We did not take it on.}
+A sharp photograph of the wrong side can still pass.\\
+The model does not check framing, what the object is, or whether text is readable.\\
+It does not say ``move left.''
+\note{0:17. Put this in the middle of Reel I, not only at the end. A sharp wrong side is a success for the detector and a failure for the user's task. Directional aiming needs a target. We did not take that problem on. If someone asks for OCR, say the research result is not a reader. The outcome we would have measured is a person transcribing a fictional label.}
 \end{frame}
 
-\begin{frame}{Photographs from a real camera, used for a real task}
+\begin{frame}{The photographs}
+VizWiz-QualityIssues, Chiu, Zhao, and Gurari.
 \begin{itemize}
-\item VizWiz-QualityIssues: 23{,}431 train, 7{,}750 validation, 8{,}000 test
-\item Five workers mark blur, bright, dark, framing, obstruction, rotation
-\item A flaw counts when at least two workers mark it
-\item We keep dark, bright, and blur
+\item 23,431 official training images, 7,750 validation, 8,000 test.
+\item Five workers may mark blur, brightness, darkness, framing, obstruction, rotation, another flaw, or none.
+\item A flaw counts when at least two of the five mark it.
+\item This project keeps dark, bright, and blur. The other marks stay in the files.
 \end{itemize}
-\note{Credit Chiu, Zhao, and Gurari, CVPR 2020. These are photographs blind people took because they wanted information, not a lab chart of synthetic blur. Mention Brady and colleagues: 5,329 people asked 40,748 questions through VizWiz. That is why photo quality is not a side issue. Framing is the most common flaw in the paper's analysis, and we do not predict it. Say that. Absence of our three labels is not a certificate that the picture is good.}
+The official test file has filenames and no flaw votes.
+\note{0:18. Credit the paper. These are photographs people took because they wanted information, not a chart of synthetic blur. Framing is common in their analysis, and we do not predict it. Absence of our three labels is not a certificate that the picture is good. Do not download or show the test images as if they had labels.}
 \end{frame}
 
-\begin{frame}{Several flaws can be true together}
-On the fit split, under the two-vote rule:
+\begin{frame}{How common the three flaws are}
+On the fit split, under the two-vote rule, 19,771 photographs.
 \begin{itemize}
-\item blur on 40.9 percent of photographs
-\item dark on 5.9 percent, bright on 5.3 percent
-\item dark and bright together on 103 photographs
+\item Blur on 40.9 percent. Dark on 5.9 percent. Bright on 5.3 percent.
+\item Dark and blur together, 582. Bright and blur, 676. Dark and bright, 103.
 \end{itemize}
-Independent sigmoids, trained with binary cross-entropy.
-\note{Draw the contrast with a softmax only if someone asks. A softmax makes the three scores add to one, so a dark and blurry picture has to split its confidence. Workers marked both. Sigmoid lets both scores be high, and the sentence rule then picks light first. The positive weight on dark and bright is capped at 10 because those labels are rare. Predicting ``not dark'' on every photo would look accurate and would never help.}
+\vspace{0.4em}
+The three outputs are independent. A softmax would make a dark and blurry photograph split one unit of probability between them. Workers marked both.
+\note{0:20. This is why the head is three sigmoids and the loss is binary cross-entropy, not a 3-way softmax. If you have thirty seconds, draw two bars that can both be high. Accuracy would look excellent for a model that never says ``dark,'' because darkness is about 6 percent. That is why the reported number is F1.}
 \end{frame}
 
-\begin{frame}{The held-out photographs}
-The public test file has filenames and no flaw votes.\\
-Before any training, 15 percent of training filenames were frozen with a SHA-1 rule: 3{,}660 images.\\
-Validation chooses the checkpoint and the thresholds.\\
-The holdout is used once, at the end.
-\note{If a listener worries that this is not the official test set, agree. The proposal says to do exactly this when test labels are unavailable. The hash is \texttt{int(sha1(name)[:8], 16) mod 100 < 15}. It does not depend on the label, so we did not park the easy images in the holdout. Validation F1 would be optimistic because the same images tune the threshold. Quote the holdout.}
+\begin{frame}{One detector, three splits, each with one job}
+\begin{tabular}{llr}
+Fit & train the weights & 19,771 \\
+Validation & choose the checkpoint and the thresholds & 7,750 \\
+Holdout & score once, after the freeze & 3,660 \\
+\end{tabular}
+\vspace{0.7em}
+The holdout is 15 percent of the official training filenames.\\
+The rule is a SHA-1 of the filename, fixed before any training.\\
+It does not look at the votes, so the easy photographs were not parked in the holdout.
+\note{0:21. If someone asks why this is not the official test set, agree. The proposal says to freeze a slice of train when test labels are hidden. The hash is the first eight hex digits of SHA-1 of the filename, interpreted as an integer, modulo 100, and kept when that value is below 15. Holdout rates: dark 210 of 3,660 (5.7 percent), bright 191 (5.2 percent), blur 1,466 (40.1 percent).}
 \end{frame}
 
-\begin{frame}{One photograph, three scores}
+\begin{frame}{The freeze}
 \begin{enumerate}
-\item Apply the camera orientation. Letterbox to \(224\times224\). Keep the edges.
-\item MobileNetV3-Small, started from ImageNet.
-\item Replace the last layer with three logits.
-\item Sigmoid, then one threshold per label.
+\item Fix the hash. Split fit from holdout before looking at a score.
+\item Train on fit. Keep the best validation macro F1 inside each stage, at a temporary threshold of 0.5.
+\item Search one threshold per label on validation, from 0.05 to 0.95.
+\item Write the weights, the label order, the preprocessing, and the thresholds into one checkpoint.
+\item Open the holdout once. Do not retune.
 \end{enumerate}
-\note{Walk a single image. Orientation first, because a sideways photo should not look like a new object. Letterbox means we pad, we do not crop the corners. Early layers see edges and intensity. Depthwise filters are cheap because each channel is filtered on its own, and a pointwise layer mixes channels. Squeeze-and-excitation reweights channels. Global pooling turns the maps into one vector. The new linear layer is the part we always train. Howard and colleagues designed this family for phones. We still time it on the laptop we demo.}
+Validation F1 is optimistic, because the same images choose the checkpoint and the thresholds. The number in Reel III is the holdout.
+\note{0:23. This is the integrity slide's preview. Say ``opened once'' out loud. The best validation macro F1 at threshold 0.5 was 0.5795, on the fine-tuned stage, epoch 6. Do not put that number next to the holdout 0.626 as if they were the same operating point. One chose the file. The other is the result, after the thresholds moved.}
 \end{frame}
 
-\begin{frame}{Two training stages}
+\begin{frame}{From a photograph to a counted error}
+\begin{enumerate}
+\item Read the vote file. A flaw counts at two votes out of five.
+\item Apply the filename hash. Fit, or holdout.
+\item Train, or score. The holdout path does not update a weight or a threshold.
+\item Compare each score with its validation threshold.
+\item Record precision, recall, and F1 per label, plus one false alarm and one miss.
+\end{enumerate}
+\note{0:25. End of Reel I. You should be near minute 13. If you are past 15, skip ahead to the network slide and leave the baseline for a question. The next reel is allowed to be the long one, because the decision rule is the part a listener can mis-hear.}
+\end{frame}
+
+\section{Reel II. Inside the model}
+
+\begin{frame}{Reel II. Inside the model}
+The detector stays the same in both speaking conditions.\\
+Only the sentence changes.
+\vspace{0.8em}
+
+The comparison that was actually run is three detectors on the same holdout:\\
+brightness and sharpness rules, a frozen MobileNetV3-Small head, and the same network with its last blocks fine-tuned.
+\note{13:00. Open the reel by separating two comparisons that are easy to mix up. Question 2 holds one detector and changes the sentence. That comparison has not been run on people. Question 1 changes the detector and holds the photographs fixed. That comparison has a table. Spend the next fourteen minutes on question 1's machinery.}
+\end{frame}
+
+\begin{frame}{The network}
+MobileNetV3-Small, Howard and colleagues, ICCV 2019.\\
+ImageNet weights to start. The original last layer made 1,000 logits.\\
+That layer is replaced by three logits, one for dark, one for bright, one for blur.
+\vspace{0.6em}
+
+It was chosen because it was designed for a phone, not because it won a quality-model contest. This talk does not rank it against other published flaw classifiers.
+\note{14:00. Name Howard, and if you have a breath, Sandler and colleagues for the inverted residual and Hu, Shen, and Sun for squeeze-and-excitation. Do not recite the architecture block by block unless asked. The point of the slide is the head: three logits, not one thousand classes. Say you will not invent a leaderboard.}
+\end{frame}
+
+\begin{frame}{What happens to the pixels}
+\begin{enumerate}
+\item Apply the camera's stored orientation.
+\item Fit the RGB image inside a 224 by 224 square. Paste it on black. Do not crop the corners.
+\item Normalize with the ImageNet mean and standard deviation.
+\item The baseline does not use this canvas. Its preview keeps a long side of at most 640 pixels, because a 224 canvas can hide blur.
+\end{enumerate}
+\note{16:00. Walk one image with your hand. Orientation first, so a sideways photo is not a new object. Letterbox, because the corners are where a hand and a label often sit, and because framing is a known flaw even though we do not predict it. Mean 0.485, 0.456, 0.406. Standard deviation 0.229, 0.224, 0.225. The 640-pixel preview is only for the rules.}
+\end{frame}
+
+\begin{frame}{From the vector to three scores}
+Each logit \(z_c\) becomes a score
+\[
+\sigma(z_c) = \frac{1}{1+e^{-z_c}}.
+\]
+The three scores do not have to add to one.
+\vspace{0.6em}
+
+Training uses binary cross-entropy with logits. Rare labels get a positive weight
+\[
+w_c = \operatorname{clip}\!\left(\frac{N-P_c}{P_c},\, 1,\, 10\right).
+\]
+\(P_c\) is how many fit photographs carry label \(c\). \(N\) is 19,771. The cap at 10 stops a rare label from owning every update.
+\note{18:00. This is the equation slide. Read the clip in words: the weight is the usual negative-over-positive ratio, and it is not allowed below 1 or above 10. Dark and bright are the labels that hit the cap. Blur is common enough that its weight stays nearer to 1. Do not derive the BCE gradient unless someone asks.}
+\end{frame}
+
+\begin{frame}{Two stages, then a search}
 \begin{itemize}
-\item Stage 1: frozen features, three epochs, AdamW, learning rate \(0.001\)
-\item Stage 2: last four feature modules, up to seven epochs, learning rate \(0.0001\)
-\item Keep the best validation macro F1 in each stage
-\item Horizontal flip only
+\item Stage 1. Features frozen. The new head trains for 3 epochs. AdamW, learning rate 0.001, weight decay \(10^{-4}\). Batch 32.
+\item Stage 2. The last four feature modules unfreeze, for up to 7 epochs, learning rate 0.0001.
+\item Each stage keeps the epoch with the best validation macro F1 at threshold 0.5.
+\item The saved network is the fine-tuned one. Its validation macro F1 at 0.5 was 0.580.
+\item After that, each label gets its own threshold by a search on validation.
 \end{itemize}
-\note{Blur and brightness augmentation would rewrite the labels, so we do not use them. The flip is safe: a dark photo stays dark in a mirror. Batch size 32, reduced to 16 if memory requires it. The checkpoint stores weights, label order, thresholds, and the ImageNet normalization together, so the app and the report cannot drift apart.}
+The only geometric augmentation on the fit split is a horizontal flip.
+\note{20:00. 0.580 is 0.5795 rounded, and it is not the holdout result. Say that twice if you must. Horizontal flip is allowed because a dark photograph is still dark in a mirror. Blur, brightness, and rotation were not augmented, because those edits would change the workers' label. Batch 32 ran. We did not have to drop to 16.}
 \end{frame}
 
-\begin{frame}{A rule can see light and sharpness too}
-On a preview whose long side is at most 640 pixels:
+\begin{frame}{What was not trained}
 \begin{itemize}
-\item fraction of pixels darker than \(40/255\)
-\item fraction brighter than \(220/255\)
-\item variance of a four-neighbor Laplacian
+\item No retraining that would make the two speaking conditions use different detectors.
+\item No blur or brightness augmentation.
+\item No directional ``move left.''
+\item No claim that the network checks framing, identity, or readable text.
+\item OCR is not the research result.
 \end{itemize}
-The pixel cutoffs stay fixed. Validation chooses the three decision cutoffs.
-\note{This is the honest competitor. If it wins on darkness, say so. A black object and a dark room can share a low average brightness, which is the case where spatial context might help a network. The Laplacian is computed on the larger preview because the proposal itself warns that a \(224\) canvas can hide fine blur. Pech-Pacheco and colleagues used Laplacian variance as a focus measure. V\'azquez and Steinfeld used a different blur metric, Cr\'et\'e and colleagues. We use the Laplacian because it is the baseline the project specified.}
+\note{22:00. This is the design-choice slide, the place Rafi listed what he refused. The contribution that exists is a published network adapted to three quality problems, plus the sentence rule, plus the measured comparison with the rules. The contribution that would say the sentence improves the next photograph requires the pilot.}
 \end{frame}
 
-\begin{frame}{What a good detector looks like}
-Per-label precision, recall, and F1.\\
-Macro F1 is the average of the three F1 scores.\\
-Median and 95th-percentile latency after warm-up.\\
-One false alarm and one missed flaw, by filename.
-\note{Give the definitions with a finger on the slide. Precision: of the times we speak, how often the workers agree. Recall: of the flawed photos, how many we catch. Do not apologize for refusing to quote a number that is not in the results file. If the table is filled, read macro F1 for the rules, the frozen head, and the fine-tuned model, then the latency. If the baseline wins on exposure, the value of the network is the blur column minus the extra milliseconds.}
+\begin{frame}{The rule-based detector}
+On the 640-pixel preview, luminance \(Y = 0.299R + 0.587G + 0.114B\).
+\begin{itemize}
+\item Dark feature: fraction of pixels with \(Y < 40/255\).
+\item Bright feature: fraction with \(Y > 220/255\).
+\item Blur feature: variance of a four-neighbor Laplacian. Low variance means blur.
+\end{itemize}
+The pixel cutoffs stay fixed. Validation chooses the fraction and variance cutoffs to maximize each label's F1.
+\note{23:00. Give the tuned cutoffs if asked: dark fraction 0.657, bright fraction 0.198, Laplacian variance 0.00281. Pech-Pacheco and colleagues used Laplacian variance as a focus measure. V\'azquez and Steinfeld used Cr\'et\'e and colleagues' blur metric instead. We use the Laplacian because that is the baseline the project specified. A black object and a dark room can share a low mean brightness. That is the case where a network might earn its keep.}
 \end{frame}
 
-\begin{frame}{Measured results}
-Holdout macro F1, thresholds chosen on validation.\\
-Brightness and sharpness rules: 0.462.\\
-MobileNetV3-Small, frozen features: 0.582.\\
-MobileNetV3-Small, last blocks fine-tuned: 0.626.\\
-Forward pass after warm-up: median 3.8 ms, 95th percentile 4.3 ms.
-\note{These four lines are the holdout. The fine-tuned network is ahead of the rules on every label: dark 0.621 against 0.483, bright 0.511 against 0.251, blur 0.747 against 0.653. The latency line is the forward pass only, after the photo is already a tensor on the device. The false alarm is VizWiz train 00013965, scored as dark. The miss is VizWiz train 00008768, a bright photo the network scored near zero.}
+\begin{frame}{The thresholds that were frozen}
+Chosen on validation, then written into the checkpoint with the weights.
+\begin{tabular}{lcc}
+& Neural score & Rule cutoff \\
+Dark & 0.900 & dark-pixel fraction 0.657 \\
+Bright & 0.650 & bright-pixel fraction 0.198 \\
+Blur & 0.375 & Laplacian variance 0.00281 \\
+\end{tabular}
+\vspace{0.5em}
+A low Laplacian variance is the blur side, so that cutoff is a ceiling, not a floor.
+\note{25:00. Read the three neural thresholds slowly. Blur speaks at 0.375, which is deliberately low: blur is common, and the search was free to pick a low bar. Dark speaks only at 0.900. That is why a score of 0.35 on a live photo stays quiet. The app shows the score, the threshold, and the word ``speaks'' or ``quiet.''}
 \end{frame}
 
-\begin{frame}{Two kinds of mistake}
-A false alarm asks for a retake the workers would not have requested.\\
-A miss lets a dark, bright, or blurry picture through.\\
-Both are more informative than a single accuracy.
-\note{Have the two filenames ready from metrics.json. Describe them. A false alarm costs a retake. A miss is the original story: the friend has to ask for another photo after the box is put away. If you have the images locally, show them. They are VizWiz photographs and they are not in the git repository.}
+\begin{frame}{Integrity}
+\begin{itemize}
+\item The holdout filenames were fixed before training.
+\item Thresholds and the checkpoint were chosen on validation only.
+\item The holdout was scored once.
+\item No bootstrap interval was computed. The talk reports the point estimates, the supports, and two named errors.
+\item The pilot was not run. No volunteer outcome is filled in.
+\end{itemize}
+\note{26:00. Close Reel II on this slide. If you are early, good: Reel III needs the full thirteen minutes because the table is where people will argue. If you are late, do not skip the integrity slide. It is the reason the 0.626 is allowed to be said.}
 \end{frame}
 
-\begin{frame}{The same detector, two sentences}
-\begin{tabular}{ll}
-Generic & Please try taking the photo again. \\
-Specific & The one action selected above. \\
+\section{Reel III. The evidence}
+
+\begin{frame}{Reel III. The evidence}
+Same 3,660 holdout photographs for every row.\\
+Thresholds already frozen.\\
+What can move is the F1 of each label, and the time of a forward pass.\\
+What cannot move is the split, the vote rule, or a claim about the unrun pilot.
+\note{27:00. Open the reel the way the evidence reel should open: say what a listener is allowed to conclude. You may say the fine-tuned network beat the rules on all three labels. You may not say the specific sentence helps a photographer. Those are different sentences. Use both of them today.}
+\end{frame}
+
+\begin{frame}{What the numbers mean}
+Precision: of the times a label speaks, how often at least two workers had marked it.\\
+Recall: of the photographs workers marked, how many the detector speaks for.\\
+F1: the harmonic mean of those two.\\
+Macro F1: the unweighted mean of the three F1 scores.
+\vspace{0.5em}
+
+Accuracy is a weak summary. A detector that never says ``dark'' is still right on about 94 percent of the holdout.
+\note{28:00. Use your finger on the definitions. Support is on the next table: 210 dark, 191 bright, 1,466 blur, out of 3,660. Macro F1 does not weight blur more heavily, even though blur is most of the positive labels. Say that, because it makes the bright column matter.}
+\end{frame}
+
+\begin{frame}{Holdout macro F1}
+\begin{tabular}{lc}
+Brightness and sharpness rules & 0.462 \\
+MobileNetV3-Small, frozen features & 0.582 \\
+MobileNetV3-Small, last blocks fine-tuned & 0.626 \\
 \end{tabular}
 \vspace{0.8em}
-An independent reader transcribes a fictional label on the first retake.
-\note{This is Experiment B. Eight to twelve volunteers, three tasks per condition, order alternated, labels rotated. Eligible trials are alerts on an unreadable label. One retake. The transcriber does not know the condition. Success is correct transcriptions over eligible attempts. Then say the next sentence slowly.}
+The fine-tuned network is the one in the app.\\
+The rules did not win a column.
+\note{29:30. Read the three numbers and stop. Do not add a confidence interval. The gap from rules to fine-tuned is 0.164 macro F1 on this split. The gap from the frozen head to the fine-tune is smaller, 0.044. Both gaps are point estimates on one frozen split.}
 \end{frame}
 
-\begin{frame}{That pilot has not been run}
-No volunteer has taken the two conditions.\\
-The research question is still open.\\
-A classroom sample would not, by itself, establish the assistant for blind photographers.
-\note{Do not fill the silence with a guess. The separation is done: the app can speak either sentence from the same scores. The effect is not measured. If the pilot is later tied, a similar result for both sentences means we inspect the instruction. It may be wrong, vague, or impossible because the room has no extra light. That last case is a property of the room. Also say what a real accessibility claim needs: blind and low-vision photographers, accessible consent, and university approval if it is required.}
+\begin{frame}{Per label, on the same 3,660}
+\begin{tabular}{lrrrrr}
+ & support & rules & frozen & fine-tuned & fine-tuned P / R \\
+Dark & 210 & 0.483 & 0.589 & 0.621 & 0.672 / 0.576 \\
+Bright & 191 & 0.251 & 0.443 & 0.511 & 0.473 / 0.555 \\
+Blur & 1,466 & 0.653 & 0.713 & 0.747 & 0.704 / 0.795 \\
+\end{tabular}
+\vspace{0.5em}
+The middle three columns are F1. The rules are weakest on brightness, where a pixel fraction fires often and is often wrong (precision 0.207).
+\note{31:00. Spend three minutes on this table. Dark: the network's recall is 0.576 against the rules' 0.376, at similar precision. Bright: the rules' precision is 0.207, so most of their bright alarms are not the workers' bright. Blur: both systems are in a higher range, and the network is still ahead, 0.747 against 0.653. If the rules had won exposure, the network would have had to justify itself on blur and on latency. They did not win exposure.}
 \end{frame}
 
-\begin{frame}{Try it}
-Upload, or open a fictional sample.\\
-Hear one sentence. Replay. Keep. Retake.\\
-Speech can be turned off so a screen reader is not doubled.
-\note{Switch to the app. Preferred live order from the proposal: dim label, play the prompt, show the three scores, follow the instruction, second photo, ask someone to read K7MQ, then the sharp wrong side. If the laptop camera fails, the sample buttons are the backup, and you say they are drawings. Images in the app stay in memory.}
+\begin{frame}{When the network is worth it}
+On this holdout, it is ahead on the label a pixel count should have owned, and on the label a pixel count should find hard.
+\vspace{0.6em}
+
+Dark F1 0.621 against 0.483.\\
+Bright F1 0.511 against 0.251.\\
+Blur F1 0.747 against 0.653.
+\vspace{0.6em}
+
+The plausible reason on exposure is spatial context: a black object and an underexposed room are different patterns. That reason is a reading of the gap, not a separate experiment.
+\note{33:00. Say the last sentence carefully. You did not run an occlusion or a cue-conflict study. You are not allowed to upgrade the reading into a mechanism. You are allowed to say the gap is large enough that the network is not only a blur model.}
 \end{frame}
 
-\begin{frame}{What I would claim}
-The dataset and the network are published.\\
-The three-label head, the baseline, the thresholds, and the sentences are the work in this repository.\\
-Whether the sentence improves the next photograph is a later measurement.
-\note{This is the ownership slide. Past tense only for what exists. Chiu, Zhao, and Gurari own the votes. Howard and colleagues own MobileNetV3. The spoken lines for dark, bright, blur, and dark-and-blurry are specified by the project proposal. The bright-and-blurry line, the 0.10 uncertain band, and the rule that the higher exposure score wins are documented design choices.}
+\begin{frame}{What the forward pass costs}
+After warm-up, on 200 holdout photographs that were already tensors on the device:
+\begin{itemize}
+\item median 3.8 ms
+\item 95th percentile 4.3 ms
+\end{itemize}
+This is not the time to open a file, correct orientation, letterbox, or speak. The app does those as well. The number above is the network step the table is about.
+\note{34:00. Be boring on purpose. If someone asks whether the assistant feels instant, say the speech and the camera capture dominate what a person waits for. The 3.8 ms does not include ffmpeg. Do not quote a phone latency. We did not measure one.}
 \end{frame}
 
-\begin{frame}{Return to the dim label}
-The advice we would want is ``try adding light,'' while the box is still on the desk.\\
-The detector can be measured on the holdout.\\
-The value of hearing that sentence, rather than a generic retake, is not yet measured.
-\note{Close on the opening photograph. Repeat the research question and answer only the half you have evidence for. If the holdout table exists, one sentence on whether the network beat the rules is enough. Then stop. Leave five minutes.}
+\begin{frame}{Where it fails}
+\begin{tabular}{lp{0.62\textwidth}}
+False alarm & \texttt{VizWiz\_train\_00013965}. The network scored dark at about 1.00. The workers did not mark dark. \\
+Miss & \texttt{VizWiz\_train\_00008768}. The workers marked bright. The network's bright score was about 0.00006. \\
+\end{tabular}
+\vspace{0.6em}
+A false alarm asks for a retake the vote would not have requested.\\
+A miss is the cupboard story: the flaw goes out with the photograph.
+\note{35:00. Do not put the photographs on a public slide. They are VizWiz images and they are not redistributed with the code. Describe them only if you have them locally and the room is the class. Name the files. A score near 1 on a false alarm is the confident error from the opening. A score near 0 on a true bright mark is a total miss, not a near miss. The 0.10 uncertain band did not catch it.}
+\end{frame}
+
+\begin{frame}{What we take from the table}
+\begin{enumerate}
+\item The fine-tuned network leads the frozen head, and the frozen head leads the rules, on macro F1 and on every label.
+\item The largest gap against the rules is brightness, not blur.
+\item The detector in the app is that fine-tuned network, with the validation thresholds stored beside the weights.
+\item None of those facts says the specific sentence improves the next photograph.
+\end{enumerate}
+\note{36:30. Four sentences, then stop talking. Point 4 is the one to leave in the air. If the room is with you, you can go straight to the limitations. If someone wants the app, the live slide is two frames later.}
+\end{frame}
+
+\begin{frame}{What this study cannot tell you}
+\begin{enumerate}
+\item No volunteer has compared the two sentences. Question 2 is open.
+\item Eight to twelve classmates, had they been run, would not by themselves establish the assistant for blind photographers.
+\item Validation chose the checkpoint and the thresholds, so a validation F1 would overstate the result. The quoted F1 is the holdout.
+\item There is no bootstrap interval on that holdout.
+\item The model does not see framing, identity, or readable text. A sharp wrong side still passes.
+\item The test labels were not available. The holdout is a frozen slice of train, not the official test set.
+\end{enumerate}
+\note{37:30. Read items 1 and 5 slowly. Item 2 matters if someone offers to ``just try it on the class and call it the result.'' A classroom sample would still be a convenience sample of sighted classmates, with a fictional label. A claim about blind photographers needs those photographers, accessible consent, and approval if the university requires it. Do not promise that study today.}
+\end{frame}
+
+\begin{frame}{Back to the two questions}
+Question 1. Yes, on this holdout. The fine-tuned MobileNetV3-Small, thresholds frozen on validation, reaches macro F1 0.626 against 0.462 for the rules, and it leads on dark, bright, and blur.
+\vspace{0.7em}
+
+Question 2. Not yet. The app can speak either sentence from the same scores. No one has taken the two conditions, and no retake has been transcribed.
+\note{39:00. This is the conclusion slide. Read it almost as written. Then one breath: the dataset and MobileNetV3 are published. The three-label head, the baseline, the thresholds, and the sentences are the work in the repository. The effect of the wording is a later measurement.}
+\end{frame}
+
+\begin{frame}{The assistant you can run}
+Local page. The checkpoint loads once. There is no rule-based stand-in behind it.
+\begin{itemize}
+\item Take a photo uses this Mac's camera.
+\item The sentence, the reason, and the three scores appear together.
+\item Each score is shown against its threshold, as ``speaks'' or ``quiet.''
+\item Specific instruction uses the rule. Generic retake keeps the scores and changes only the words.
+\end{itemize}
+\texttt{github.com/maryamibaaichou/secondsight}
+\note{39:30. If the clock is before 40, open http://127.0.0.1:7860 and take one photo. Read the sentence, then read one quiet label and its threshold so the room sees the rule operating. Do not describe a classmate's face if the camera catches one. Images stay in the browser session. They are not written to disk unless someone saves them.}
+\end{frame}
+
+\begin{frame}{Thank you}
+Questions are welcome.
+\vspace{1.2em}
+
+The detector is measured.\\
+The value of the specific sentence is not yet measured.
+\note{40:00. Stop. Repeat the last two lines only if the room is quiet. Then take questions. Backup slides cover the hash, the training settings, and four likely questions. Do not open a backup unless the question asks for it.}
 \end{frame}
 
 \appendix
+\section{Backup}
 
-\begin{frame}{Backup: label rule and split}
-Two votes out of five, following Chiu, Zhao, and Gurari.\\
-Fit 19{,}771. Holdout 3{,}660. Validation 7{,}750.\\
-Holdout dark 5.7\%, bright 5.2\%, blur 40.1\%.
-\note{If asked how the holdout was prevented from leaking: the hash uses the filename only, the code was fixed before training, and evaluation refuses to tune on those images. Official validation is the tuning split.}
+\begin{frame}{Backup. The hash}
+\texttt{int(sha1(filename).hexdigest()[:8], 16) \% 100 < 15}.
+\vspace{0.6em}
+
+Holdout counts: dark 210, bright 191, blur 1,466, out of 3,660.\\
+Fit counts: dark 1,157, bright 1,057, blur 8,086, out of 19,771.\\
+Validation: 7,750 images, used for the checkpoint and the thresholds only.
+\note{If asked about leakage: the hash uses the filename only. Evaluation does not retune on the holdout. The official test JSON has an image key and no flaw votes.}
 \end{frame}
 
-\begin{frame}{Backup: training settings}
+\begin{frame}{Backup. Training settings}
 Batch 32. AdamW. Weight decay \(10^{-4}\).\\
-Head: 3 epochs at \(0.001\). Fine-tune: up to 7 epochs at \(0.0001\).\\
-Positive weight clipped to \([1, 10]\).\\
-Thresholds searched on validation from \(0.05\) to \(0.95\).
-\note{Device: the training script uses Apple MPS when it is available, otherwise CUDA, otherwise CPU. Latency in the report is whatever machine ran evaluate.py. Name that machine when you quote the milliseconds.}
+Head: 3 epochs at 0.001. Fine-tune: up to 7 epochs at 0.0001.\\
+Positive weight clipped to the interval from 1 to 10.\\
+Device: Apple MPS.\\
+Best validation macro F1 at threshold 0.5: 0.580, fine-tuned epoch 6.
+\note{Name the machine if you quote latency in the same answer. The 3.8 ms is a forward pass on a tensor already on that device, 200 photographs, 8 warm-up steps before the timer.}
 \end{frame}
 
-\begin{frame}{Backup: questions}
+\begin{frame}{Backup. Likely questions}
 \begin{itemize}
-\item Why deep learning, if brightness is a pixel count? The baseline answers that on the holdout.
-\item Why MobileNetV3-Small? It was built for mobile inference. We still time it.
+\item Why deep learning, if brightness is a pixel count? On this holdout the network won that column. The gap is largest for brightness.
+\item Why this network? It was built for mobile inference. We still time the forward pass. We do not claim a phone deployment.
 \item Why F1 rather than accuracy? Darkness is about 6 percent of the images.
 \item Why not ``move left''? The model does not know the target.
+\item Why is bright-and-blur a sentence? The proposal specified dark-and-blur. The bright line is the same pattern, and it is labeled as a design choice.
 \end{itemize}
-\note{Answer the first question with the exposure columns. If the rules win, the network still has to justify itself on blur and on latency. If the network wins on darkness, the plausible reason is spatial context: a black object and an underexposed scene are different patterns. Do not claim that reason as a fact beyond the scores.}
+\note{Answer the first question with the exposure columns. Do not promote the spatial-context reading into a proven mechanism. If the pilot is later tied, a similar result for both sentences means the instruction may be wrong, vague, or impossible because the room has no extra light. That last case is a property of the room.}
 \end{frame}
 
 \end{document}
